@@ -23,6 +23,7 @@ from crm_api.presentation.contracts.routes import router as contracts_router
 from crm_api.presentation.desktop.routes import router as desktop_router
 from crm_api.presentation.documents.routes import router as documents_router
 from crm_api.presentation.imports.routes import router as imports_router
+from crm_api.presentation.overview.routes import router as overview_router
 from crm_api.presentation.desktop.security import DesktopCapabilityMiddleware
 
 
@@ -70,6 +71,7 @@ def create_app(desktop_runtime: DesktopRuntime | None = None) -> FastAPI:
     app.include_router(documents_router)
     app.include_router(communications_router)
     app.include_router(imports_router)
+    app.include_router(overview_router)
     app.include_router(backups_router)
 
     @app.exception_handler(RequestValidationError)
