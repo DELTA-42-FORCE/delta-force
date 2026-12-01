@@ -89,6 +89,12 @@ Também foi medido, em todas as 12 telas, que **nenhuma rola para o lado** em
 
 ## Avaliação independente
 
+![Âncora (visual anterior) e as três direções: Fichário, Livro-razão e Oliva e latão](2026-11-30-app-redondo/direcoes-visuais.png)
+
+Ordem na imagem: âncora (visual anterior, em cima à esquerda), Fichário (em
+cima à direita, a escolhida), Livro-razão (embaixo à esquerda) e Oliva e latão
+(embaixo à direita).
+
 - **Direção visual:** três direções ("Fichário", "Livro-razão" e "Oliva e latão",
   esta tirada do protótipo no Figma) foram comparadas com o visual anterior por
   um avaliador que não sabia qual era qual. O Fichário venceu a âncora em beleza
