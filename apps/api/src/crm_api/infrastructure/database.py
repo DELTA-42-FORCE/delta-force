@@ -34,19 +34,28 @@ def _configure_sqlite_connection(engine: AsyncEngine) -> None:
 
     @event.listens_for(engine.sync_engine, "begin")
     def _begin_sqlite_transaction(connection: Any) -> None:
-        connection.exec_driver_sql("BEGIN")
+        # Quase toda requisição lê e depois grava auditoria. Com um BEGIN
+        # adiado, a leitura fixa um snapshot do WAL e a escrita posterior falha
+        # na hora com "database is locked" se outra requisição tiver gravado no
+        # meio (o busy_timeout não vale para esse caso). IMMEDIATE reserva a
+        # escrita no início: as transações concorrentes esperam pelo
+        # busy_timeout em vez de falhar. Com um único proprietário local, a
+        # serialização não tem custo perceptível.
+        connection.exec_driver_sql("BEGIN IMMEDIATE")
+
+
+def create_database_engine(database_url: str) -> AsyncEngine:
+    """Cria um engine com as mesmas garantias transacionais da aplicação."""
+    engine = create_async_engine(database_url, pool_pre_ping=True)
+    if engine.dialect.name == "sqlite":
+        _configure_sqlite_connection(engine)
+    return engine
 
 
 @lru_cache
 def get_engine() -> AsyncEngine:
     """Cria o engine compartilhado, sem conectar até ser necessário."""
-    engine = create_async_engine(
-        get_settings().database_url,
-        pool_pre_ping=True,
-    )
-    if engine.dialect.name == "sqlite":
-        _configure_sqlite_connection(engine)
-    return engine
+    return create_database_engine(get_settings().database_url)
 
 
 @lru_cache
