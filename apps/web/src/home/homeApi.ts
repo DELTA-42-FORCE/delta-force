@@ -7,6 +7,7 @@ export interface AttentionClient {
   oldest_overdue_due_date: string | null
   pending_documents: number
   incorrect_documents: number
+  overdue_amount_cents: number
 }
 
 export interface UpcomingInstallment {

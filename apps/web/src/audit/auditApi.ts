@@ -216,10 +216,13 @@ export async function listAuditEvents(
   }
 }
 
-// Consultas (abrir uma pasta, ver o histórico) são registradas, mas não mudam
-// nada; o resumo do Início mostra só o que foi feito. O histórico completo
-// continua com todas as ações.
+// Consultas (abrir uma pasta, ver o histórico) e entradas e saídas são
+// registradas, mas não mudam os clientes; o Início mostra só o que foi feito
+// neles. O histórico completo continua com todas as ações.
 const READ_ONLY_ACTIONS = new Set<string>([
+  'auth.login',
+  'auth.logout',
+  'auth.access_denied',
   'client_folder.viewed',
   'document.viewed',
   'contract.viewed',
@@ -237,7 +240,7 @@ export function isReadOnlyAuditAction(action: string): boolean {
 export async function listRecentAuditEvents(
   authenticatedGet: AuthenticatedGet,
 ): Promise<AuditEvent[]> {
-  const page = await listAuditEvents(authenticatedGet, { limit: 40 })
+  const page = await listAuditEvents(authenticatedGet, { limit: 100 })
   return page.items
     .filter((event) => !isReadOnlyAuditAction(event.action))
     .slice(0, 5)

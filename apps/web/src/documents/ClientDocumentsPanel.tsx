@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import type { ClientFolder } from '../clients/clientsApi'
 import type { DownloadedFile } from '../lib/apiClient'
 import { saveDownloadedFile } from '../lib/download'
+import { formatLocalDate } from '../lib/format'
 import type { DocumentOpenLocation } from '../lib/desktopShell'
 import {
   describeAttachFailure,
@@ -263,21 +264,6 @@ export function ClientDocumentsPanel({
         </p>
       )}
 
-      {!showForm && (
-        <div className="documents-panel__toolbar">
-          <button
-            className="secondary-button compact-button"
-            type="button"
-            onClick={() => setFormOpen(true)}
-          >
-            Anexar documento
-          </button>
-          <span>
-            PDF ou foto JPEG; o arquivo fica guardado neste computador.
-          </span>
-        </div>
-      )}
-
       {showForm && (
         <form
           className="document-form"
@@ -423,7 +409,8 @@ export function ClientDocumentsPanel({
                     <div className="documents-list__info">
                       <strong>{displayName}</strong>
                       <small>
-                        {describeMediaType(item.media_type)} ·{' '}
+                        {describeMediaType(item.media_type)} · anexado em{' '}
+                        {formatLocalDate(item.stored_at)} ·{' '}
                         {formatByteSize(item.byte_size)}
                         {item.category !== null && ` · ${item.category}`}
                       </small>

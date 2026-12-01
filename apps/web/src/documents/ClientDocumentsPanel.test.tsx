@@ -151,7 +151,9 @@ describe('ClientDocumentsPanel', () => {
     })
 
     expect(await screen.findByText('Contrato')).toBeVisible()
-    expect(screen.getByText(/PDF · 2,0 KB · contratos/)).toBeVisible()
+    expect(
+      screen.getByText(/PDF · anexado em .* · 2,0 KB · contratos/),
+    ).toBeVisible()
   })
 
   it('updates and removes the optional document tracking status', async () => {

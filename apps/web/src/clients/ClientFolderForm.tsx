@@ -57,7 +57,8 @@ export function ClientFolderForm({
   const [nameError, setNameError] = useState<string | null>(null)
   const emailInputRef = useRef<HTMLInputElement>(null)
   const nameInputRef = useRef<HTMLInputElement>(null)
-  const lastValueRef = useRef<HTMLInputElement | null>(null)
+  // Índice do campo recém-criado: o valor dele recebe o foco ao aparecer.
+  const [focusIndex, setFocusIndex] = useState<number | null>(null)
 
   function updateEntry(index: number, field: 'key' | 'value', value: string) {
     setEntries((current) =>
@@ -74,9 +75,8 @@ export function ClientFolderForm({
   }
 
   function addEntry(key = '') {
+    setFocusIndex(entries.length)
     setEntries((current) => [...current, { key, value: '' }])
-    // Leva o cursor direto ao valor do campo recém-criado.
-    window.setTimeout(() => lastValueRef.current?.focus(), 0)
   }
 
   const usedKeys = new Set(
@@ -108,7 +108,8 @@ export function ClientFolderForm({
       const profileData = Object.fromEntries(
         entries
           .map(({ key, value }) => [key.trim(), value] as const)
-          .filter(([key]) => key !== ''),
+          // Campo sem nome ou sem valor não é guardado.
+          .filter(([key, value]) => key !== '' && value.trim() !== ''),
       )
       await onSubmit({
         display_name: displayName,
@@ -221,7 +222,7 @@ export function ClientFolderForm({
             />
             <input
               aria-label="Valor do campo"
-              ref={index === entries.length - 1 ? lastValueRef : undefined}
+              autoFocus={index === focusIndex}
               value={entry.value}
               onChange={(event) =>
                 updateEntry(index, 'value', event.target.value)

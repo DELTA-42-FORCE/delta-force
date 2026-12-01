@@ -43,7 +43,7 @@ export function RecentActivity({ loadEvents, onViewAll }: RecentActivityProps) {
   return (
     <section className="activity-section" aria-labelledby="activity-title">
       <div className="section-heading">
-        <h2 id="activity-title">Atividade recente</h2>
+        <h2 id="activity-title">Últimas alterações</h2>
         <button className="text-button" type="button" onClick={onViewAll}>
           Ver histórico completo
         </button>
@@ -71,7 +71,7 @@ export function RecentActivity({ loadEvents, onViewAll }: RecentActivityProps) {
             <span className="activity-state__icon" aria-hidden="true">
               ✓
             </span>
-            <p>Nenhuma atividade registrada ainda.</p>
+            <p>Nenhuma alteração recente nos clientes.</p>
           </div>
         )}
 

@@ -315,7 +315,7 @@ describe('owner authentication flow', () => {
       }),
     )
     expect(fetch).toHaveBeenCalledWith(
-      'http://localhost:8000/audit/events?limit=40',
+      'http://localhost:8000/audit/events?limit=100',
       expect.objectContaining({
         headers: { Authorization: 'Bearer raw-secret-token' },
       }),

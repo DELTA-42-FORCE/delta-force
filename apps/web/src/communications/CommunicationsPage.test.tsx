@@ -36,6 +36,7 @@ function candidate(
     display_name: name,
     document_status: status,
     matching_documents: 2,
+    has_email: true,
   }
 }
 
@@ -57,6 +58,7 @@ function renderPage(
       | 'saveSenderSettings'
       | 'sendBatch'
       | 'loadDispatches'
+      | 'onEditClient'
     >
   > = {},
 ) {
@@ -103,6 +105,7 @@ function renderPage(
       sendBatch={sendBatch}
       loadDispatches={loadDispatches}
       onBack={vi.fn()}
+      onEditClient={overrides.onEditClient}
     />,
   )
 
@@ -158,9 +161,7 @@ describe('CommunicationsPage', () => {
     await user.click(screen.getByRole('button', { name: 'Revisar envio' }))
 
     expect(sendBatch).not.toHaveBeenCalled()
-    expect(
-      screen.getByText(/próximo clique iniciará um envio externo/),
-    ).toBeVisible()
+    expect(screen.getByText(/próximo clique envia os e-mails/)).toBeVisible()
 
     await user.click(screen.getByRole('button', { name: 'Confirmar e enviar' }))
 
@@ -406,5 +407,26 @@ describe('CommunicationsPage', () => {
       ),
     ).toBeVisible()
     expect(screen.queryByText(/private/)).not.toBeInTheDocument()
+  })
+})
+
+describe('CommunicationsPage recipients without e-mail', () => {
+  it('cannot select a client without e-mail and offers to register it', async () => {
+    const onEditClient = vi.fn()
+    const user = userEvent.setup()
+    renderPage({
+      onEditClient,
+      loadCandidates: vi.fn().mockResolvedValue({
+        items: [{ ...candidate(CLIENT_ID), has_email: false }],
+        nextCursor: null,
+      }),
+    })
+
+    const checkbox = await screen.findByLabelText('Selecionar Ana Souza')
+    expect(checkbox).toBeDisabled()
+    expect(screen.getByText(/sem e-mail cadastrado/)).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'cadastrar e-mail' }))
+    expect(onEditClient).toHaveBeenCalledWith(CLIENT_ID, 'Ana Souza')
   })
 })

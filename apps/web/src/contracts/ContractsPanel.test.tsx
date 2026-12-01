@@ -145,3 +145,67 @@ describe('ContractsPanel', () => {
     expect(await screen.findByText('Cancelado')).toBeVisible()
   })
 })
+
+describe('ContractsPanel with an active contract', () => {
+  function twoInstallments(): ClientContract {
+    const base = contract()
+    return {
+      ...base,
+      installment_count: 2,
+      installments: [
+        { ...base.installments[0], amount_cents: 500_000 },
+        {
+          id: '00000000-0000-0000-0000-000000000032',
+          number: 2,
+          amount_cents: 500_003,
+          due_date: '2026-10-10',
+          paid_on: null,
+        },
+      ],
+    }
+  }
+
+  it('keeps the new-contract form folded and reveals it on request', async () => {
+    const user = userEvent.setup()
+    render(
+      <ContractsPanel
+        folder={folder}
+        loadContracts={() => Promise.resolve([twoInstallments()])}
+        createContract={vi.fn()}
+        recordPayment={vi.fn()}
+        cancelContract={vi.fn()}
+        embedded
+      />,
+    )
+
+    expect(
+      await screen.findByText('Este cliente já tem um contrato ativo.'),
+    ).toBeVisible()
+    expect(screen.queryByLabelText('Valor total')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Novo contrato' }))
+    expect(screen.getByLabelText('Valor total')).toBeVisible()
+  })
+
+  it('offers the date only for the next open installment until asked', async () => {
+    const recordPayment = vi.fn().mockResolvedValue(twoInstallments())
+    const user = userEvent.setup()
+    render(
+      <ContractsPanel
+        folder={folder}
+        loadContracts={() => Promise.resolve([twoInstallments()])}
+        createContract={vi.fn()}
+        recordPayment={recordPayment}
+        cancelContract={vi.fn()}
+        embedded
+      />,
+    )
+
+    expect(await screen.findByLabelText('Pagamento da parcela 1')).toBeVisible()
+    expect(
+      screen.queryByLabelText('Pagamento da parcela 2'),
+    ).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Registrar' }))
+    expect(screen.getByLabelText('Pagamento da parcela 2')).toBeVisible()
+  })
+})

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 
 import {
   formatCivilDayMonth,
+  formatLocalDate,
   formatLongToday,
   formatMoney,
   plural,
@@ -47,6 +48,15 @@ function attentionDetail(item: AttentionClient): string {
     )
   }
   return parts.join(' · ')
+}
+
+function AttentionAmount({ item }: { item: AttentionClient }) {
+  if (!(item.overdue_amount_cents > 0)) return null
+  return (
+    <span className="attention-row__amount">
+      {formatMoney(item.overdue_amount_cents)}
+    </span>
+  )
 }
 
 function attentionStamp(item: AttentionClient) {
@@ -180,7 +190,9 @@ export function HomePage({
               <span className="home-figure__note">
                 {overview.contracts_active === 0
                   ? 'nenhum contrato ativo'
-                  : `em ${plural(overview.contracts_active, 'contrato ativo', 'contratos ativos')}`}
+                  : overview.overdue_amount_cents > 0
+                    ? `inclui ${formatMoney(overview.overdue_amount_cents)} vencidos`
+                    : `em ${plural(overview.contracts_active, 'contrato ativo', 'contratos ativos')}`}
               </span>
             </div>
           </div>
@@ -218,6 +230,7 @@ export function HomePage({
                             <small>{attentionDetail(item)}</small>
                           </span>
                           <span className="attention-row__marks">
+                            <AttentionAmount item={item} />
                             {attentionStamp(item)}
                           </span>
                           <Icon
@@ -265,6 +278,11 @@ export function HomePage({
                         <span className="amount">
                           {formatMoney(item.amount_cents)}
                         </span>
+                        <Icon
+                          name="chevron"
+                          size={15}
+                          className="due-list__go"
+                        />
                       </li>
                     ))}
                   </ul>
@@ -295,21 +313,25 @@ export function HomePage({
                     </button>
                   </div>
                 ) : (
-                  <div className="recent-clients">
+                  <ul className="recent-list ruled-list">
                     {overview.recent_clients.map((item) => (
-                      <button
-                        className="folder-chip"
-                        type="button"
-                        key={item.client_id}
-                        onClick={() =>
-                          onOpenClient(item.client_id, item.display_name)
-                        }
-                      >
-                        <Icon name="folder" size={16} />
-                        <span>{item.display_name}</span>
-                      </button>
+                      <li key={item.client_id}>
+                        <button
+                          className="recent-list__item"
+                          type="button"
+                          onClick={() =>
+                            onOpenClient(item.client_id, item.display_name)
+                          }
+                        >
+                          <Icon name="folder" size={16} />
+                          <span>{item.display_name}</span>
+                          <time dateTime={item.updated_at}>
+                            {formatLocalDate(item.updated_at)}
+                          </time>
+                        </button>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 )}
               </section>
             </div>

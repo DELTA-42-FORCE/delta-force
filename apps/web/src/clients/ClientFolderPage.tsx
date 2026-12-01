@@ -224,7 +224,9 @@ function ContractSummary({
         type="button"
         onClick={onOpenContracts}
       >
-        {contract.status === 'active' ? 'Registrar pagamento' : 'Ver parcelas'}
+        {contract.status === 'active' && nextOpen !== undefined
+          ? `Registrar pagamento da parcela ${nextOpen.number} de ${contract.installment_count}`
+          : 'Ver parcelas'}
       </button>
     </section>
   )
@@ -330,7 +332,9 @@ function FolderSummary({
     counts.untracked > 0 &&
       plural(counts.untracked, 'sem acompanhamento', 'sem acompanhamento'),
   ].filter(Boolean)
-  const profileEntries = Object.entries(folder.profile_data)
+  const profileEntries = Object.entries(folder.profile_data).filter(
+    ([, value]) => value.trim() !== '',
+  )
   const timeline = buildTimeline(folder, documents, contracts).slice(0, 6)
 
   return (
@@ -600,7 +604,7 @@ export function ClientFolderPage({
       : [
           folder.email,
           phone,
-          `pasta aberta em ${formatLocalDate(folder.created_at)}`,
+          `cliente desde ${formatLocalDate(folder.created_at)}`,
         ]
           .filter(Boolean)
           .join(' · ')

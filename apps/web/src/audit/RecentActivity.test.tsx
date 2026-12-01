@@ -51,7 +51,7 @@ describe('RecentActivity', () => {
     )
 
     expect(
-      await screen.findByText('Nenhuma atividade registrada ainda.'),
+      await screen.findByText('Nenhuma alteração recente nos clientes.'),
     ).toBeVisible()
   })
 
@@ -72,7 +72,7 @@ describe('RecentActivity', () => {
 
     await waitFor(() => expect(loadEvents).toHaveBeenCalledTimes(2))
     expect(
-      await screen.findByText('Nenhuma atividade registrada ainda.'),
+      await screen.findByText('Nenhuma alteração recente nos clientes.'),
     ).toBeVisible()
   })
 })

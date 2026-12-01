@@ -51,6 +51,14 @@ const STATUS_LABELS = {
   cancelled: 'Cancelado',
 } as const
 
+/** A próxima parcela em aberto, pela ordem do contrato. */
+function nextOpenId(contract: ClientContract): string | null {
+  const open = contract.installments
+    .filter((installment) => installment.paid_on === null)
+    .sort((a, b) => a.number - b.number)
+  return open[0]?.id ?? null
+}
+
 export function ContractsPanel({
   folder,
   loadContracts,
@@ -73,6 +81,10 @@ export function ContractsPanel({
     message: string
   } | null>(null)
   const [paymentDates, setPaymentDates] = useState<Record<string, string>>({})
+  // Parcela fora de ordem só mostra o campo de data depois de um clique, para
+  // não registrar o pagamento na linha errada.
+  const [expandedPayment, setExpandedPayment] = useState<string | null>(null)
+  const [formOpen, setFormOpen] = useState(false)
   const [updatingId, setUpdatingId] = useState<string | null>(null)
   const [cancelConfirmation, setCancelConfirmation] = useState<string | null>(
     null,
@@ -127,6 +139,7 @@ export function ContractsPanel({
       setTotalAmount('')
       setInstallmentCount('')
       setSignalPaidOn('')
+      setFormOpen(false)
       setFeedback({
         kind: 'success',
         message: 'Contrato cadastrado com sucesso.',
@@ -154,6 +167,7 @@ export function ContractsPanel({
         paymentDates[installment.id] ?? today(),
       )
       replaceContract(updated)
+      setExpandedPayment(null)
       setFeedback({ kind: 'success', message: 'Pagamento registrado.' })
     } catch {
       setFeedback({
@@ -181,6 +195,10 @@ export function ContractsPanel({
       setUpdatingId(null)
     }
   }
+
+  const hasActiveContract = contracts.some(
+    (contract) => contract.status === 'active',
+  )
 
   return (
     <section
@@ -214,54 +232,71 @@ export function ContractsPanel({
         </p>
       )}
 
-      <form
-        className="contract-form"
-        onSubmit={(event) => void handleCreate(event)}
-      >
-        <div>
-          <label htmlFor="contract-total">Valor total</label>
-          <input
-            id="contract-total"
-            inputMode="decimal"
-            placeholder="Ex.: 10000,00"
-            required
-            value={totalAmount}
-            onChange={(event) => setTotalAmount(event.target.value)}
-          />
+      {hasActiveContract && !formOpen && (
+        <div className="documents-panel__toolbar">
+          <button
+            className="secondary-button compact-button"
+            type="button"
+            onClick={() => setFormOpen(true)}
+          >
+            Novo contrato
+          </button>
+          <span>Este cliente já tem um contrato ativo.</span>
         </div>
-        <div>
-          <label htmlFor="contract-installments">Quantidade de parcelas</label>
-          <input
-            id="contract-installments"
-            type="number"
-            min="1"
-            max="600"
-            required
-            value={installmentCount}
-            onChange={(event) => setInstallmentCount(event.target.value)}
-          />
-        </div>
-        <div>
-          <label htmlFor="contract-signal-date">
-            Data do pagamento do sinal
-          </label>
-          <input
-            id="contract-signal-date"
-            type="date"
-            max={today()}
-            required
-            value={signalPaidOn}
-            onChange={(event) => setSignalPaidOn(event.target.value)}
-          />
-        </div>
-        <button
-          className="primary-button compact-button"
-          type="submit"
-          disabled={formState === 'saving'}
+      )}
+
+      {(!hasActiveContract || formOpen) && (
+        <form
+          className="contract-form"
+          onSubmit={(event) => void handleCreate(event)}
         >
-          {formState === 'saving' ? 'Cadastrando…' : 'Cadastrar contrato'}
-        </button>
-      </form>
+          <div>
+            <label htmlFor="contract-total">Valor total</label>
+            <input
+              id="contract-total"
+              inputMode="decimal"
+              placeholder="Ex.: 10000,00"
+              required
+              value={totalAmount}
+              onChange={(event) => setTotalAmount(event.target.value)}
+            />
+          </div>
+          <div>
+            <label htmlFor="contract-installments">
+              Quantidade de parcelas
+            </label>
+            <input
+              id="contract-installments"
+              type="number"
+              min="1"
+              max="600"
+              required
+              value={installmentCount}
+              onChange={(event) => setInstallmentCount(event.target.value)}
+            />
+          </div>
+          <div>
+            <label htmlFor="contract-signal-date">
+              Data do pagamento do sinal
+            </label>
+            <input
+              id="contract-signal-date"
+              type="date"
+              max={today()}
+              required
+              value={signalPaidOn}
+              onChange={(event) => setSignalPaidOn(event.target.value)}
+            />
+          </div>
+          <button
+            className="primary-button compact-button"
+            type="submit"
+            disabled={formState === 'saving'}
+          >
+            {formState === 'saving' ? 'Cadastrando…' : 'Cadastrar contrato'}
+          </button>
+        </form>
+      )}
 
       {feedback !== null && (
         <p
@@ -338,6 +373,19 @@ export function ContractsPanel({
                     {installment.paid_on !== null ? (
                       <span className="payment-recorded">
                         Pago em {formatDate(installment.paid_on)}
+                      </span>
+                    ) : contract.status === 'active' &&
+                      installment.id !== nextOpenId(contract) &&
+                      expandedPayment !== installment.id ? (
+                      <span className="payment-pending">
+                        Em aberto ·{' '}
+                        <button
+                          className="text-button"
+                          type="button"
+                          onClick={() => setExpandedPayment(installment.id)}
+                        >
+                          Registrar
+                        </button>
                       </span>
                     ) : contract.status === 'active' ? (
                       <span className="payment-action">

@@ -247,6 +247,27 @@ describe('ClientsPage', () => {
     )
   })
 
+  it('does not keep a suggested field left empty', async () => {
+    const createFolder = vi.fn().mockResolvedValue(folder(ANA_ID, 'Ana'))
+    const user = userEvent.setup()
+    renderPage({ loadPage: () => Promise.resolve(EMPTY), createFolder })
+
+    await user.click(
+      (await screen.findAllByRole('button', { name: 'Novo cliente' }))[0],
+    )
+    await user.type(screen.getByLabelText('Nome do cliente'), 'Ana')
+    await user.click(screen.getByRole('button', { name: 'CPF' }))
+    await user.click(screen.getByRole('button', { name: 'Criar cliente' }))
+
+    await waitFor(() =>
+      expect(createFolder).toHaveBeenCalledWith({
+        display_name: 'Ana',
+        email: null,
+        profile_data: {},
+      }),
+    )
+  })
+
   it('starts on the form when asked and reports when it is closed', async () => {
     const onCreateClosed = vi.fn()
     const user = userEvent.setup()

@@ -10,7 +10,7 @@ describe('listRecentAuditEvents', () => {
           id: 'internal-event-id',
           occurred_at: '2026-08-22T18:30:00Z',
           actor_user_id: 'internal-owner-id',
-          action: 'auth.login',
+          action: 'document.stored',
           resource_id: 'internal-resource-id',
           result: 'success',
           context: { route: '/auth/login' },
@@ -22,11 +22,11 @@ describe('listRecentAuditEvents', () => {
     await expect(listRecentAuditEvents(authenticatedGet)).resolves.toEqual([
       {
         occurred_at: '2026-08-22T18:30:00Z',
-        action: 'auth.login',
+        action: 'document.stored',
         result: 'success',
       },
     ])
-    expect(authenticatedGet).toHaveBeenCalledWith('/audit/events?limit=40')
+    expect(authenticatedGet).toHaveBeenCalledWith('/audit/events?limit=100')
   })
 
   it('keeps only actions that changed something, up to five', async () => {
@@ -56,7 +56,7 @@ describe('listRecentAuditEvents', () => {
       'contract.installment_paid',
       'client_folder.updated',
       'document.status_updated',
-      'auth.login',
+      'client_folder.created',
     ])
   })
 

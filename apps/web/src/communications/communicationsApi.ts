@@ -25,6 +25,8 @@ export interface RecipientCandidate {
   display_name: string
   document_status: RecipientDocumentStatus
   matching_documents: number
+  /** Só diz se há e-mail cadastrado; o endereço não vem na lista. */
+  has_email: boolean
 }
 
 export interface RecipientCandidateCursor {

@@ -87,7 +87,7 @@ const NAVIGATION: { view: Section; label: string; icon: IconName }[] = [
   { view: 'home', label: 'Início', icon: 'home' },
   { view: 'clients', label: 'Clientes', icon: 'clients' },
   { view: 'communications', label: 'E-mails', icon: 'mail' },
-  { view: 'imports', label: 'Importar arquivos', icon: 'import' },
+  { view: 'imports', label: 'Importar pastas', icon: 'import' },
   { view: 'backups', label: 'Backup', icon: 'backup' },
   { view: 'history', label: 'Histórico', icon: 'history' },
 ]
@@ -371,12 +371,15 @@ function Root() {
     [backupBusy],
   )
 
-  const openClient = useCallback((id: string, name: string) => {
-    setOpenFolder({ id, name })
-    setFolderTab('summary')
-    setCreatingClient(false)
-    setView('folder')
-  }, [])
+  const openClient = useCallback(
+    (id: string, name: string, tab: FolderTab = 'summary') => {
+      setOpenFolder({ id, name })
+      setFolderTab(tab)
+      setCreatingClient(false)
+      setView('folder')
+    },
+    [],
+  )
 
   const startNewClient = useCallback(() => {
     setOpenFolder(null)
@@ -478,14 +481,13 @@ function Root() {
               <small>{user.email}</small>
             </span>
             <button
-              className="icon-button"
+              className="logout-button"
               type="button"
               onClick={() => void handleLogout()}
               disabled={backupBusy}
-              aria-label="Sair"
-              title="Sair"
             >
-              <Icon name="logout" />
+              <Icon name="logout" size={16} />
+              Sair
             </button>
           </div>
         </div>
@@ -550,6 +552,7 @@ function Root() {
               sendBatch={sendBatch}
               loadDispatches={loadDispatches}
               onBack={() => goTo('home')}
+              onEditClient={(id, name) => openClient(id, name, 'data')}
             />
           ) : view === 'folder' && openFolder !== null ? (
             <ClientFolderPage

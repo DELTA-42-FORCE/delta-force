@@ -38,6 +38,7 @@ const BUSY: Overview = {
       oldest_overdue_due_date: '2026-09-20',
       pending_documents: 0,
       incorrect_documents: 0,
+      overdue_amount_cents: 300_000,
     },
     {
       client_id: 'c2',
@@ -46,6 +47,7 @@ const BUSY: Overview = {
       oldest_overdue_due_date: null,
       pending_documents: 1,
       incorrect_documents: 0,
+      overdue_amount_cents: 0,
     },
   ],
   upcoming_installments: [
@@ -94,7 +96,7 @@ describe('HomePage', () => {
     expect(screen.getByText('2 pendentes · 1 incorreto')).toBeVisible()
     expect(screen.getByText('R$ 4.000,00 vencidos')).toBeVisible()
     expect(screen.getByText('R$ 18.000,00')).toBeVisible()
-    expect(screen.getByText('em 3 contratos ativos')).toBeVisible()
+    expect(screen.getByText('inclui R$ 4.000,00 vencidos')).toBeVisible()
   })
 
   it('lists who needs attention and opens the folder', async () => {
@@ -105,6 +107,7 @@ describe('HomePage', () => {
       await screen.findByText('3 parcelas vencidas desde 20/09'),
     ).toBeVisible()
     expect(screen.getByText('1 documento pendente')).toBeVisible()
+    expect(screen.getByText('R$ 3.000,00')).toBeVisible()
     await user.click(screen.getByRole('button', { name: /Antônio Ribeiro/ }))
 
     expect(onOpenClient).toHaveBeenCalledWith('c1', 'Antônio Ribeiro')
