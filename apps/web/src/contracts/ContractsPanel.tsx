@@ -20,6 +20,8 @@ interface ContractsPanelProps {
   onBack?: () => void
   /** Dentro da pasta do cliente: sem cabeçalho próprio nem "Voltar". */
   embedded?: boolean
+  /** Avisa quem contém o painel que um contrato mudou (atraso, saldo). */
+  onChanged?: () => void
 }
 
 const money = new Intl.NumberFormat('pt-BR', {
@@ -57,6 +59,7 @@ export function ContractsPanel({
   cancelContract,
   onBack,
   embedded = false,
+  onChanged,
 }: ContractsPanelProps) {
   const [contracts, setContracts] = useState<ClientContract[]>([])
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -106,6 +109,7 @@ export function ContractsPanel({
         contract.id === updated.id ? updated : contract,
       ),
     )
+    onChanged?.()
   }
 
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
@@ -119,6 +123,7 @@ export function ContractsPanel({
         signal_paid_on: signalPaidOn,
       })
       setContracts((current) => [created, ...current])
+      onChanged?.()
       setTotalAmount('')
       setInstallmentCount('')
       setSignalPaidOn('')

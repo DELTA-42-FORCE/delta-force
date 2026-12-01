@@ -564,10 +564,11 @@ function Root() {
               exportProfile={exportProfile}
               loadSummaryDocuments={loadSummaryDocuments}
               loadContracts={loadContracts}
-              renderDocuments={(folder, focusAttach) => (
+              renderDocuments={(folder, focusAttach, onChanged) => (
                 <ClientDocumentsPanel
                   embedded
                   focusAttach={focusAttach}
+                  onChanged={onChanged}
                   folder={folder}
                   loadPage={loadDocumentsPage}
                   attachDocument={attachDocument}
@@ -576,9 +577,10 @@ function Root() {
                   updateStatus={updateDocumentStatus}
                 />
               )}
-              renderContracts={(folder) => (
+              renderContracts={(folder, onChanged) => (
                 <ContractsPanel
                   embedded
+                  onChanged={onChanged}
                   folder={folder}
                   loadContracts={loadContracts}
                   createContract={createContract}

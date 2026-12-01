@@ -38,6 +38,8 @@ interface ClientDocumentsPanelProps {
   embedded?: boolean
   /** Leva o foco ao seletor de arquivo assim que o painel abre. */
   focusAttach?: boolean
+  /** Avisa quem contém o painel que a pasta mudou (contagens, situação). */
+  onChanged?: () => void
 }
 
 export function ClientDocumentsPanel({
@@ -50,6 +52,7 @@ export function ClientDocumentsPanel({
   onBack,
   embedded = false,
   focusAttach = false,
+  onChanged,
 }: ClientDocumentsPanelProps) {
   const [documents, setDocuments] = useState<ClientDocument[]>([])
   const [nextCursor, setNextCursor] = useState<DocumentCursor | null>(null)
@@ -142,6 +145,7 @@ export function ClientDocumentsPanel({
         annotations: { title, category, notes },
       })
       setAttachNotice(`"${stored.original_filename}" foi anexado à pasta.`)
+      onChanged?.()
       setTitle('')
       setCategory('')
       setNotes('')
@@ -201,6 +205,7 @@ export function ClientDocumentsPanel({
       setStatusNotice(
         `Acompanhamento de "${updated.title ?? updated.original_filename}" atualizado.`,
       )
+      onChanged?.()
     } catch (error) {
       setStatusError(describeStatusUpdateFailure(error))
     } finally {

@@ -311,6 +311,37 @@ describe('ClientFolderPage', () => {
     expect(screen.getByText('Painel de documentos para anexar')).toBeVisible()
   })
 
+  it('refreshes the header after a payment inside the tabs', async () => {
+    const loadContracts = vi
+      .fn<() => Promise<ClientContract[]>>()
+      .mockResolvedValueOnce([OVERDUE_CONTRACT])
+      .mockResolvedValue([{ ...OVERDUE_CONTRACT, is_overdue: false }])
+    const user = userEvent.setup()
+    render(
+      <Harness
+        loadContracts={loadContracts}
+        renderContracts={(_, onChanged) => (
+          <button type="button" onClick={onChanged}>
+            Simular pagamento
+          </button>
+        )}
+      />,
+    )
+
+    await screen.findByText('Parcela em atraso desde 15/11/2026', {
+      exact: false,
+    })
+    const header = screen.getByRole('heading', { level: 1 }).parentElement!
+    expect(within(header).getByText('Em atraso')).toBeVisible()
+
+    await user.click(screen.getByRole('tab', { name: 'Parcelas' }))
+    await user.click(screen.getByRole('button', { name: 'Simular pagamento' }))
+
+    await waitFor(() =>
+      expect(within(header).queryByText('Em atraso')).not.toBeInTheDocument(),
+    )
+  })
+
   it('retries when the folder cannot be opened', async () => {
     const loadFolder = vi
       .fn()

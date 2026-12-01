@@ -53,8 +53,12 @@ interface ClientFolderPageProps {
   exportProfile: (folder: ClientFolder) => Promise<DownloadedFile>
   loadSummaryDocuments: () => Promise<ClientDocumentPage>
   loadContracts: () => Promise<ClientContract[]>
-  renderDocuments: (folder: ClientFolder, focusAttach: boolean) => ReactNode
-  renderContracts: (folder: ClientFolder) => ReactNode
+  renderDocuments: (
+    folder: ClientFolder,
+    focusAttach: boolean,
+    onChanged: () => void,
+  ) => ReactNode
+  renderContracts: (folder: ClientFolder, onChanged: () => void) => ReactNode
 }
 
 const STATUS_STAMP: Record<string, { label: string; tone: string }> = {
@@ -102,7 +106,7 @@ function buildTimeline(
     entries.push({
       key: `doc-${document.id}`,
       at: document.stored_at,
-      text: `${documentName(document)} anexado`,
+      text: `Documento anexado: ${documentName(document)}`,
       civil: false,
     })
   }
@@ -510,6 +514,23 @@ export function ClientFolderPage({
     }
   }, [folderId, loadFolder, attempt])
 
+  // Depois de anexar, mudar situação ou registrar pagamento nas abas, refaz
+  // as contagens do cabeçalho (aba Documentos e carimbo de atraso).
+  const refreshCounts = useCallback(() => {
+    Promise.all([loadSummaryDocuments(), loadContracts()])
+      .then(([page, contracts]) => {
+        setDocumentCount(
+          page.nextCursor !== null
+            ? `${page.items.length}+`
+            : String(page.items.length),
+        )
+        setOverdue(contracts.some((item) => item.is_overdue))
+      })
+      .catch(() => {
+        /* O cabeçalho mantém a última contagem conhecida. */
+      })
+  }, [loadSummaryDocuments, loadContracts])
+
   const handleCountsLoaded = useCallback(
     (documents: number, more: boolean, isOverdue: boolean) => {
       setDocumentCount(more ? `${documents}+` : String(documents))
@@ -718,8 +739,9 @@ export function ClientFolderPage({
                   />
                 </div>
               )}
-              {tab === 'documents' && renderDocuments(folder, focusAttach)}
-              {tab === 'contracts' && renderContracts(folder)}
+              {tab === 'documents' &&
+                renderDocuments(folder, focusAttach, refreshCounts)}
+              {tab === 'contracts' && renderContracts(folder, refreshCounts)}
             </>
           )}
         </div>
