@@ -8,6 +8,7 @@ import {
 } from 'react'
 
 import type { ClientContract } from '../contracts/contractsApi'
+import { InstallmentRuler } from '../contracts/InstallmentRuler'
 import type {
   ClientDocument,
   ClientDocumentPage,
@@ -189,6 +190,7 @@ function ContractSummary({
           </span>
         </p>
       )}
+      <InstallmentRuler contract={contract} showSum={false} />
       <dl className="ledger">
         <div>
           <dt>Valor total</dt>

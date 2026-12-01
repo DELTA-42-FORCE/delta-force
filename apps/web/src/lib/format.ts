@@ -79,3 +79,62 @@ export function formatBytes(bytes: number): string {
 export function plural(count: number, one: string, many: string): string {
   return `${count.toLocaleString('pt-BR')} ${count === 1 ? one : many}`
 }
+
+const MONTH_SHORT = [
+  'jan',
+  'fev',
+  'mar',
+  'abr',
+  'mai',
+  'jun',
+  'jul',
+  'ago',
+  'set',
+  'out',
+  'nov',
+  'dez',
+] as const
+
+/** Data civil "AAAA-MM-DD" separada para a folhinha: { day: "10", month: "dez" }. */
+export function civilLeaf(value: string): { day: string; month: string } {
+  const [, month, day] = value.split('-')
+  return {
+    day: String(Number(day)),
+    month: MONTH_SHORT[Number(month) - 1] ?? '',
+  }
+}
+
+/** Hoje como data civil "AAAA-MM-DD", no fuso deste computador. */
+export function localCivilToday(now: Date = new Date()): string {
+  const offset = now.getTimezoneOffset() * 60_000
+  return new Date(now.getTime() - offset).toISOString().slice(0, 10)
+}
+
+/** Dias inteiros entre duas datas civis "AAAA-MM-DD" (later - earlier). */
+export function civilDaysBetween(earlier: string, later: string): number {
+  const start = Date.parse(`${earlier}T00:00:00Z`)
+  const end = Date.parse(`${later}T00:00:00Z`)
+  return Math.round((end - start) / 86_400_000)
+}
+
+/** Saudação pela hora do dia: "Bom dia", "Boa tarde" ou "Boa noite". */
+export function greetingFor(now: Date = new Date()): string {
+  const hour = now.getHours()
+  if (hour < 12) return 'Bom dia'
+  if (hour < 18) return 'Boa tarde'
+  return 'Boa noite'
+}
+
+const NAME_LINKS = new Set(['da', 'das', 'de', 'do', 'dos', 'e'])
+
+/** Iniciais da etiqueta da pasta: primeira e última palavra do nome. */
+export function initialsOf(name: string): string {
+  const words = name
+    .trim()
+    .split(/\s+/)
+    .filter((word) => word !== '' && !NAME_LINKS.has(word.toLowerCase()))
+  if (words.length === 0) return '?'
+  const first = words[0].charAt(0)
+  const last = words.length > 1 ? words[words.length - 1].charAt(0) : ''
+  return `${first}${last}`.toUpperCase()
+}

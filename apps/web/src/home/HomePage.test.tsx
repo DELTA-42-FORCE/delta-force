@@ -93,10 +93,15 @@ describe('HomePage', () => {
     renderHome(() => Promise.resolve(BUSY))
 
     expect(await screen.findByText('48')).toBeVisible()
-    expect(screen.getByText('2 pendentes · 1 incorreto')).toBeVisible()
-    expect(screen.getByText('R$ 4.000,00 vencidos')).toBeVisible()
-    expect(screen.getByText('R$ 18.000,00')).toBeVisible()
-    expect(screen.getByText('inclui R$ 4.000,00 vencidos')).toBeVisible()
+    expect(screen.getByText('2 pendentes')).toBeVisible()
+    expect(screen.getByText('1 incorreto')).toBeVisible()
+    // O valor vencido aparece no cartão de atraso e na legenda do a receber.
+    expect(screen.getAllByText('R$ 4.000,00 vencidos')).toHaveLength(2)
+    // O "R$" do número grande é menor: o valor fica em dois pedaços de texto.
+    expect(
+      screen.getByText('A receber').closest('.home-figure'),
+    ).toHaveTextContent('R$ 18.000,00')
+    expect(screen.getByText('R$ 14.000,00 a vencer')).toBeVisible()
   })
 
   it('lists who needs attention and opens the folder', async () => {

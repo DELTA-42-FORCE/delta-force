@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 
 import { formatLocalDate } from '../lib/format'
+import { FolderLabel } from '../ui/FolderLabel'
 import { Icon } from '../ui/Icon'
 import { ClientFolderForm } from './ClientFolderForm'
 import type { ClientCursor, ClientFolder, ClientFolderPage } from './clientsApi'
@@ -18,6 +19,8 @@ interface ClientsPageProps {
   onOpenFolder: (folder: ClientFolder) => void
   startCreating?: boolean
   onCreateClosed?: () => void
+  /** Busca feita pela barra do topo, já aplicada ao abrir a lista. */
+  initialQuery?: string | null
 }
 
 export function ClientsPage({
@@ -26,6 +29,7 @@ export function ClientsPage({
   onOpenFolder,
   startCreating = false,
   onCreateClosed = () => undefined,
+  initialQuery = null,
 }: ClientsPageProps) {
   const [folders, setFolders] = useState<ClientFolder[]>([])
   const [nextCursor, setNextCursor] = useState<ClientCursor | null>(null)
@@ -33,8 +37,8 @@ export function ClientsPage({
   const [moreState, setMoreState] = useState<'idle' | 'loading' | 'error'>(
     'idle',
   )
-  const [searchInput, setSearchInput] = useState('')
-  const [activeQuery, setActiveQuery] = useState<string | null>(null)
+  const [searchInput, setSearchInput] = useState(initialQuery ?? '')
+  const [activeQuery, setActiveQuery] = useState<string | null>(initialQuery)
   const [loadSequence, setLoadSequence] = useState(0)
   const [creating, setCreating] = useState(startCreating)
   const initialRequestRef = useRef<{
@@ -274,7 +278,7 @@ export function ClientsPage({
                     onClick={() => onOpenFolder(folder)}
                   >
                     <span className="clients-list__name">
-                      <Icon name="folder" size={17} />
+                      <FolderLabel name={folder.display_name} />
                       <span>{folder.display_name}</span>
                     </span>
                     <span

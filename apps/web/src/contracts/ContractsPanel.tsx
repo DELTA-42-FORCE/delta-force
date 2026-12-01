@@ -6,6 +6,11 @@ import type {
   ContractInstallment,
   CreateContractInput,
 } from './contractsApi'
+import {
+  InstallmentRuler,
+  installmentState,
+  lateLabel,
+} from './InstallmentRuler'
 
 interface ContractsPanelProps {
   folder: ClientFolder
@@ -350,6 +355,7 @@ export function ContractsPanel({
                     : STATUS_LABELS[contract.status]}
                 </span>
               </header>
+              <InstallmentRuler contract={contract} />
               <div className="contract-installments" role="list">
                 <div className="contract-installment contract-installment--head">
                   <span>Parcela</span>
@@ -357,74 +363,82 @@ export function ContractsPanel({
                   <span>Valor</span>
                   <span>Pagamento</span>
                 </div>
-                {contract.installments.map((installment) => (
-                  <div
-                    className={`contract-installment${installment.paid_on !== null ? ' contract-installment--paid' : ''}`}
-                    role="listitem"
-                    key={installment.id}
-                  >
-                    <span className="contract-installment__number">
-                      {installment.number} de {contract.installment_count}
-                    </span>
-                    <span>{formatDate(installment.due_date)}</span>
-                    <span className="contract-installment__amount">
-                      {formatMoney(installment.amount_cents)}
-                    </span>
-                    {installment.paid_on !== null ? (
-                      <span className="payment-recorded">
-                        Pago em {formatDate(installment.paid_on)}
+                {contract.installments.map((installment) => {
+                  const situation = installmentState(contract, installment)
+                  return (
+                    <div
+                      className={`contract-installment contract-installment--${situation}`}
+                      role="listitem"
+                      key={installment.id}
+                    >
+                      <span className="contract-installment__number">
+                        {installment.number} de {contract.installment_count}
                       </span>
-                    ) : contract.status === 'active' &&
-                      installment.id !== nextOpenId(contract) &&
-                      expandedPayment !== installment.id ? (
-                      <span className="payment-pending">
-                        Em aberto ·{' '}
-                        <button
-                          className="text-button"
-                          type="button"
-                          onClick={() => setExpandedPayment(installment.id)}
-                        >
-                          Registrar
-                        </button>
+                      <span className="contract-installment__due">
+                        {formatDate(installment.due_date)}
+                        {situation === 'late' && (
+                          <small>{lateLabel(installment.due_date)}</small>
+                        )}
                       </span>
-                    ) : contract.status === 'active' ? (
-                      <span className="payment-action">
-                        <label>
-                          <span className="sr-only">
-                            Data do pagamento da parcela {installment.number}
-                          </span>
-                          <input
-                            aria-label={`Pagamento da parcela ${installment.number}`}
-                            type="date"
-                            min={contract.signal_paid_on}
-                            max={today()}
-                            value={paymentDates[installment.id] ?? today()}
-                            onChange={(event) =>
-                              setPaymentDates((current) => ({
-                                ...current,
-                                [installment.id]: event.target.value,
-                              }))
+                      <span className="contract-installment__amount">
+                        {formatMoney(installment.amount_cents)}
+                      </span>
+                      {installment.paid_on !== null ? (
+                        <span className="payment-recorded">
+                          Pago em {formatDate(installment.paid_on)}
+                        </span>
+                      ) : contract.status === 'active' &&
+                        installment.id !== nextOpenId(contract) &&
+                        expandedPayment !== installment.id ? (
+                        <span className="payment-pending">
+                          {situation === 'late' ? 'Vencida' : 'Em aberto'} ·{' '}
+                          <button
+                            className="text-button"
+                            type="button"
+                            onClick={() => setExpandedPayment(installment.id)}
+                          >
+                            Registrar
+                          </button>
+                        </span>
+                      ) : contract.status === 'active' ? (
+                        <span className="payment-action">
+                          <label>
+                            <span className="sr-only">
+                              Data do pagamento da parcela {installment.number}
+                            </span>
+                            <input
+                              aria-label={`Pagamento da parcela ${installment.number}`}
+                              type="date"
+                              min={contract.signal_paid_on}
+                              max={today()}
+                              value={paymentDates[installment.id] ?? today()}
+                              onChange={(event) =>
+                                setPaymentDates((current) => ({
+                                  ...current,
+                                  [installment.id]: event.target.value,
+                                }))
+                              }
+                            />
+                          </label>
+                          <button
+                            className="text-button"
+                            type="button"
+                            disabled={updatingId !== null}
+                            onClick={() =>
+                              void handlePayment(contract, installment)
                             }
-                          />
-                        </label>
-                        <button
-                          className="text-button"
-                          type="button"
-                          disabled={updatingId !== null}
-                          onClick={() =>
-                            void handlePayment(contract, installment)
-                          }
-                        >
-                          {updatingId === installment.id
-                            ? 'Salvando…'
-                            : 'Registrar pagamento'}
-                        </button>
-                      </span>
-                    ) : (
-                      <span className="payment-pending">Não paga</span>
-                    )}
-                  </div>
-                ))}
+                          >
+                            {updatingId === installment.id
+                              ? 'Salvando…'
+                              : 'Registrar pagamento'}
+                          </button>
+                        </span>
+                      ) : (
+                        <span className="payment-pending">Não paga</span>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
               {contract.status === 'active' && (
                 <footer>

@@ -5,13 +5,18 @@
  * manila, etiqueta, carimbo de recebido e livro de parcelas. A cor rica aparece
  * em dois momentos (a aba da pasta e o carimbo de situação); o resto é tinta
  * sobre papel. Todas as cores saem dos tokens abaixo.
+ *
+ * Refinamento de 12/2026: o fichário fica sobre uma mesa clara. O menu mora na
+ * mesa; o trabalho acontece numa folha branca emoldurada, com fio fino, números
+ * grandes e réguas de proporção (vencido, pago, a vencer hachurado a lápis).
  */
 
 :root {
   --paper: #f4f1ea;
   --paper-deep: #ebe6da;
-  --sheet: #fffdf8;
-  --sheet-inset: #f9f6ef;
+  --desk: #ebe8e1;
+  --sheet: #fffefb;
+  --sheet-inset: #f8f6f0;
   --rule: #e4ded1;
   --rule-strong: #d3cbb9;
   --ink: #1f2633;
@@ -37,7 +42,8 @@
   --radius-card: 12px;
   --radius-panel: 14px;
 
-  --shadow-card: 0 1px 2px rgb(74 60 26 / 7%), 0 1px 0 rgb(74 60 26 / 4%);
+  --shadow-card: 0 1px 2px rgb(74 60 26 / 5%);
+  --shadow-panel: 0 1px 3px rgb(51 41 16 / 6%), 0 8px 24px rgb(51 41 16 / 4%);
   --shadow-raised:
     0 10px 28px rgb(51 41 16 / 12%), 0 2px 6px rgb(51 41 16 / 8%);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -764,13 +770,8 @@ p[role='alert']:not([class]) {
   display: grid;
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
   min-height: 100vh;
-  /* A coluna do menu acompanha a página inteira, mesmo quando ela rola. */
-  background: linear-gradient(
-    to right,
-    var(--paper-deep) calc(var(--sidebar-width) - 1px),
-    var(--rule) calc(var(--sidebar-width) - 1px) var(--sidebar-width),
-    var(--paper) var(--sidebar-width)
-  );
+  /* A mesa: o menu fica nela e a folha de trabalho fica por cima. */
+  background: var(--desk);
 }
 
 .workspace-sidebar {
@@ -781,8 +782,6 @@ p[role='alert']:not([class]) {
   gap: 1.75rem;
   height: 100vh;
   padding: 1.25rem 0.85rem 1rem;
-  background: var(--paper-deep);
-  border-right: 1px solid var(--rule);
 }
 
 .workspace-sidebar > .brand {
@@ -842,7 +841,7 @@ p[role='alert']:not([class]) {
 @media (hover: hover) {
   .workspace-nav__item:hover:not(:disabled, .workspace-nav__item--active) {
     color: var(--ink);
-    background: rgb(255 253 248 / 55%);
+    background: rgb(255 254 251 / 60%);
   }
 }
 
@@ -948,13 +947,54 @@ p[role='alert']:not([class]) {
 
 .workspace-main {
   min-width: 0;
+  padding: 0.6rem 0.6rem 0.6rem 0;
+}
+
+/* A folha de trabalho: branca, emoldurada por um fio, sobre a mesa. */
+.workspace-panel {
+  min-height: calc(100vh - 1.2rem);
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  box-shadow: var(--shadow-panel);
+}
+
+.workspace-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  min-height: 3.6rem;
+  padding: 0.6rem 2.25rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.workspace-topbar__today {
+  color: var(--ink-2);
+  font-size: 0.93rem;
+  font-weight: 500;
+}
+
+.topbar-search {
+  width: min(24rem, 100%);
+}
+
+.topbar-search input {
+  min-height: 2.35rem;
+  background: var(--sheet-inset);
+  border-color: var(--rule);
+}
+
+.topbar-search input:focus {
+  background: var(--sheet);
 }
 
 .workspace-content {
   display: grid;
   gap: 1.5rem;
   max-width: 82rem;
-  padding: 1.75rem 2.25rem 3rem;
+  padding: 1.6rem 2.25rem 3rem;
 }
 
 .workspace-header {
@@ -987,6 +1027,10 @@ p[role='alert']:not([class]) {
 
   .workspace-content {
     padding: 1.5rem 1.5rem 2.5rem;
+  }
+
+  .workspace-topbar {
+    padding: 0.6rem 1.5rem;
   }
 }
 
@@ -1197,65 +1241,236 @@ p[role='alert']:not([class]) {
   gap: 1.5rem;
 }
 
+/* Números do dia: um cartão por número, com a régua do que ele contém. */
 .home-figures {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns:
+    minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)
+    minmax(0, 1.35fr);
+  gap: 1rem;
+}
+
+.home-figure {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.3rem;
+  min-width: 0;
+  padding: 1rem 1.15rem 1.1rem;
+  color: inherit;
   background: var(--sheet);
   border: 1px solid var(--rule);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
-}
-
-.home-figure {
-  display: grid;
-  align-content: start;
-  gap: 0.15rem;
-  padding: 1rem 1.25rem 1.1rem;
-  border-left: 1px solid var(--rule);
-  color: inherit;
-  background: none;
-  border-top: 0;
-  border-right: 0;
-  border-bottom: 0;
   font: inherit;
   text-align: left;
 }
 
-.home-figure:first-child {
-  border-left: 0;
-}
-
 button.home-figure {
   cursor: pointer;
+  transition: border-color 140ms var(--ease-out);
 }
 
 @media (hover: hover) {
   button.home-figure:hover {
+    border-color: var(--rule-strong);
     background: var(--sheet-inset);
   }
 }
 
 .home-figure__label {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
   color: var(--ink-2);
-  font-size: 0.9rem;
+  font-size: 0.92rem;
+  font-weight: 500;
+}
+
+.home-figure__label .icon {
+  color: var(--ink-3);
 }
 
 .home-figure__value {
-  font-size: 1.65rem;
+  margin-top: 0.45rem;
+  font-size: 2.15rem;
   font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.figure-currency {
+  color: var(--ink-3);
+  font-size: 0.55em;
+  font-weight: 600;
+  letter-spacing: 0;
+  vertical-align: 0.45em;
 }
 
 .home-figure__note {
+  margin-top: auto;
+  padding-top: 0.15rem;
   color: var(--ink-3);
   font-size: 0.86rem;
 }
 
 .home-figure--alert .home-figure__value,
-.home-figure--alert .home-figure__note {
+.home-figure--alert .home-figure__note,
+.home-figure--alert .home-figure__label .icon {
   color: var(--bad);
+}
+
+.home-figure .meter {
+  margin-top: 0.55rem;
+}
+
+/* Legenda da régua: cada valor com a amostra da sua cor. */
+.meter-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 0.85rem;
+}
+
+.meter-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+
+.meter-key::before {
+  width: 0.62rem;
+  height: 0.62rem;
+  flex: none;
+  border-radius: 2px;
+  content: '';
+}
+
+.meter-key--warn::before {
+  background: #c98a1c;
+}
+
+.meter-key--bad::before {
+  background: var(--bad);
+}
+
+.meter-key--open::before {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--rule-strong) 0 1.5px,
+    transparent 1.5px 4px
+  );
+  box-shadow: inset 0 0 0 1px var(--rule-strong);
+}
+
+@media (max-width: 1180px) {
+  .home-figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Régua de proporção: partes com o peso do seu valor; o que ainda não
+   aconteceu fica hachurado a lápis. */
+.meter {
+  display: flex;
+  gap: 3px;
+  width: 100%;
+  height: 0.5rem;
+}
+
+.meter__part {
+  min-width: 0.4rem;
+  border-radius: 999px;
+}
+
+.meter__part--ok {
+  background: var(--ok);
+}
+
+.meter__part--warn {
+  background: #c98a1c;
+}
+
+.meter__part--bad {
+  background: var(--bad);
+}
+
+.meter__part--ink {
+  background: var(--blue);
+}
+
+.meter__part--open {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--rule-strong) 0 1.5px,
+    transparent 1.5px 5px
+  );
+  box-shadow: inset 0 0 0 1px var(--rule-strong);
+}
+
+/* Etiqueta da pasta: iniciais numa aba manila, no lugar de um avatar. */
+.folder-label {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 2.45rem;
+  height: 1.85rem;
+  margin-top: 0.3rem;
+  color: #5a4718;
+  background: var(--manila);
+  border: 1px solid var(--manila-edge);
+  border-radius: 2px 6px 6px 6px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1;
+}
+
+.folder-label::before {
+  position: absolute;
+  top: -0.38rem;
+  left: -1px;
+  width: 1.1rem;
+  height: 0.38rem;
+  background: var(--manila);
+  border: 1px solid var(--manila-edge);
+  border-bottom: 0;
+  border-radius: 4px 4px 0 0;
+  content: '';
+}
+
+/* Folhinha de calendário para o dia do vencimento. */
+.leaf {
+  display: grid;
+  width: 2.85rem;
+  overflow: hidden;
+  background: var(--sheet);
+  border: 1px solid var(--rule-strong);
+  border-radius: 7px;
+  text-align: center;
+  line-height: 1.1;
+}
+
+.leaf__month {
+  padding: 0.14rem 0 0.1rem;
+  color: #fff;
+  background: var(--blue);
+  font-family: var(--font-stamp);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.leaf__day {
+  padding: 0.16rem 0 0.2rem;
+  color: var(--ink);
+  font-size: 1.12rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .home-grid {
@@ -1277,7 +1492,7 @@ button.home-figure {
 .attention-row {
   display: flex;
   align-items: center;
-  gap: 0.9rem;
+  gap: 0.85rem;
   width: 100%;
   padding: 0.55rem 0.5rem;
   color: inherit;
@@ -1333,15 +1548,13 @@ button.home-figure {
 
 .due-list li {
   display: grid;
-  grid-template-columns: 3.4rem minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: 0.75rem;
+  grid-template-columns: 2.85rem minmax(0, 1fr) auto 1rem;
+  align-items: center;
+  gap: 0.85rem;
 }
 
-.due-list time {
-  color: var(--ink-2);
-  font-size: 0.9rem;
-  font-weight: 600;
+.due-list .due-list__go {
+  color: var(--ink-3);
 }
 
 .due-list .due-list__who {
@@ -1357,9 +1570,7 @@ button.home-figure {
 }
 
 .due-list .due-list__who span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .due-list .due-list__who:hover span {
@@ -1548,18 +1759,26 @@ button.home-figure {
   padding: 0 1.1rem;
 }
 
+/* Cabeçalho de tabela na letra do carimbo: a mesma voz dos selos. */
+.clients-table__head,
+.contract-installment--head {
+  font-family: var(--font-stamp);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
 .clients-table__head {
   min-height: 2.4rem;
-  color: var(--ink-3);
+  color: var(--ink-2);
   background: var(--sheet-inset);
   border-bottom: 1px solid var(--rule);
-  font-size: 0.85rem;
-  font-weight: 500;
 }
 
 .clients-list__item {
   width: 100%;
-  min-height: 3.35rem;
+  min-height: 3.6rem;
   color: inherit;
   background: none;
   border: 0;
@@ -1592,8 +1811,16 @@ button.home-figure {
   font-weight: 600;
 }
 
-.clients-list__name .icon {
-  color: var(--manila-edge);
+.clients-list__name .folder-label {
+  margin-top: 0.35rem;
+  overflow: visible;
+}
+
+/* Nome longo quebra em duas linhas em vez de sumir com reticências. */
+.clients-list__name > span:not(.folder-label) {
+  padding-block: 0.4rem;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .clients-list__name span,
@@ -2096,7 +2323,9 @@ button.home-figure {
 }
 
 .contract-installments {
-  border-top: 1px solid var(--rule);
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
 }
 
 .contract-installments .contract-installment--head span:nth-child(3) {
@@ -2105,13 +2334,30 @@ button.home-figure {
 
 .contract-installment {
   display: grid;
-  grid-template-columns: 5.5rem 7.5rem 8.5rem minmax(0, 1fr);
+  grid-template-columns: 5.5rem 8.5rem 8.5rem minmax(0, 1fr);
   align-items: center;
   gap: 1rem;
-  min-height: 2.9rem;
-  padding: 0.3rem 0;
+  min-height: 3rem;
+  padding: 0.35rem 0.9rem;
   border-bottom: 1px solid var(--rule);
   font-variant-numeric: tabular-nums;
+}
+
+.contract-installment__due {
+  display: grid;
+  line-height: 1.3;
+}
+
+.contract-installment__due small {
+  color: var(--bad);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+/* Parcela vencida: fio vermelho na margem, como marca de caneta no livro. */
+.contract-installment--late {
+  background: #fdf4f2;
+  box-shadow: inset 3px 0 0 var(--bad);
 }
 
 .contract-installment:last-child {
@@ -2119,9 +2365,9 @@ button.home-figure {
 }
 
 .contract-installment--head {
-  min-height: 2.2rem;
-  color: var(--ink-3);
-  font-size: 0.85rem;
+  min-height: 2.3rem;
+  color: var(--ink-2);
+  background: var(--sheet-inset);
 }
 
 .contract-installment__number {
@@ -2136,6 +2382,118 @@ button.home-figure {
   color: var(--ink-3);
 }
 
+/* Régua de parcelas: sinal e uma casa por parcela, na ordem do contrato. */
+.ruler {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.ruler__sum {
+  color: var(--ink-2);
+  font-size: 0.93rem;
+}
+
+.ruler__sum strong {
+  color: var(--ok);
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ruler__track {
+  display: flex;
+  gap: 4px;
+}
+
+.ruler__cell {
+  display: grid;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 1.9rem;
+  place-items: center;
+  overflow: hidden;
+  color: var(--ink-2);
+  border-radius: 5px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ruler__cell--signal {
+  flex: 1.6 1 0;
+  color: #fff;
+  background: var(--ok);
+  font-family: var(--font-stamp);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.ruler__cell--paid {
+  color: #fff;
+  background: var(--ok);
+}
+
+.ruler__cell--late {
+  color: #fff;
+  background: var(--bad);
+}
+
+.ruler__cell--open {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--rule) 0 1.5px,
+    var(--sheet) 1.5px 5px
+  );
+  box-shadow: inset 0 0 0 1px var(--rule-strong);
+}
+
+.ruler__track--dense .ruler__cell:not(.ruler__cell--signal) {
+  font-size: 0;
+}
+
+.ruler--cancelled .ruler__track {
+  opacity: 0.55;
+}
+
+.ruler__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.8rem;
+  color: var(--ink-2);
+  font-size: 0.86rem;
+}
+
+.ruler__key {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+
+.ruler__key::before {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 3px;
+  content: '';
+}
+
+.ruler__key--paid::before {
+  background: var(--ok);
+}
+
+.ruler__key--late::before {
+  background: var(--bad);
+}
+
+.ruler__key--open::before {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--rule-strong) 0 1.5px,
+    var(--sheet) 1.5px 4px
+  );
+  box-shadow: inset 0 0 0 1px var(--rule-strong);
+}
+
 .contract-installment--paid .contract-installment__number {
   color: var(--ink-2);
 }
@@ -2146,7 +2504,9 @@ button.home-figure {
 }
 
 .contract-card__total strong {
-  font-size: 1.25rem;
+  font-size: 1.6rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
 
@@ -2848,15 +3208,6 @@ button.home-figure {
 .attention-row__marks {
   align-items: center;
   gap: 0.75rem;
-}
-
-.due-list li {
-  grid-template-columns: 3.4rem minmax(0, 1fr) auto 1rem;
-}
-
-.due-list__go {
-  color: var(--ink-3);
-  align-self: center;
 }
 
 .recent-list__item {

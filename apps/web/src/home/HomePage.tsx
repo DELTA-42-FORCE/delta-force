@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 
 import {
+  civilLeaf,
   formatCivilDayMonth,
   formatLocalDate,
-  formatLongToday,
   formatMoney,
+  greetingFor,
   plural,
 } from '../lib/format'
+import { FolderLabel } from '../ui/FolderLabel'
 import { Icon } from '../ui/Icon'
+import { Meter } from '../ui/Meter'
 import type { AttentionClient, Overview } from './homeApi'
 
 interface HomePageProps {
@@ -16,6 +19,22 @@ interface HomePageProps {
   onOpenClients: () => void
   onNewClient: () => void
   activity: ReactNode
+  /** Nome de quem usa, para a saudação do topo. */
+  ownerName?: string
+}
+
+/** Valor em reais com o "R$" menor, para os números grandes. */
+function MoneyFigure({ cents }: { cents: number }) {
+  const text = formatMoney(cents)
+  const match = /^R\$\s?(.*)$/u.exec(text)
+  if (match === null) return <>{text}</>
+  // O espaço fica dentro do "R$" menor, para o texto lido ser o mesmo valor.
+  return (
+    <>
+      <span className="figure-currency">{'R$\u00a0'}</span>
+      {match[1]}
+    </>
+  )
 }
 
 function attentionDetail(item: AttentionClient): string {
@@ -29,7 +48,12 @@ function attentionDetail(item: AttentionClient): string {
       `${plural(item.overdue_installments, 'parcela vencida', 'parcelas vencidas')}${since}`,
     )
   }
-  if (item.incorrect_documents > 0) {
+  // Os dois tipos de documento juntos numa frase só, para a linha não crescer.
+  if (item.incorrect_documents > 0 && item.pending_documents > 0) {
+    parts.push(
+      `documentos: ${plural(item.incorrect_documents, 'incorreto', 'incorretos')}, ${plural(item.pending_documents, 'pendente', 'pendentes')}`,
+    )
+  } else if (item.incorrect_documents > 0) {
     parts.push(
       plural(
         item.incorrect_documents,
@@ -37,8 +61,7 @@ function attentionDetail(item: AttentionClient): string {
         'documentos incorretos',
       ),
     )
-  }
-  if (item.pending_documents > 0) {
+  } else if (item.pending_documents > 0) {
     parts.push(
       plural(
         item.pending_documents,
@@ -75,6 +98,7 @@ export function HomePage({
   onOpenClients,
   onNewClient,
   activity,
+  ownerName,
 }: HomePageProps) {
   const [overview, setOverview] = useState<Overview | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -105,13 +129,24 @@ export function HomePage({
     overview === null
       ? 0
       : overview.documents_pending + overview.documents_incorrect
+  const upcomingCents =
+    overview === null
+      ? 0
+      : Math.max(
+          0,
+          overview.receivable_amount_cents - overview.overdue_amount_cents,
+        )
 
   return (
     <section className="home-page" aria-labelledby="home-title">
       <header className="page-head">
         <div>
           <h1 id="home-title">Início</h1>
-          <p>{formatLongToday()}</p>
+          <p>
+            {ownerName === undefined || ownerName.trim() === ''
+              ? `${greetingFor()}.`
+              : `${greetingFor()}, ${ownerName.trim().split(/\s+/)[0]}.`}
+          </p>
         </div>
         <div className="page-head__actions">
           <button
@@ -152,27 +187,59 @@ export function HomePage({
               type="button"
               onClick={onOpenClients}
             >
-              <span className="home-figure__label">Clientes</span>
+              <span className="home-figure__label">
+                <Icon name="clients" size={16} />
+                Clientes
+              </span>
               <span className="home-figure__value">
                 {overview.clients_total.toLocaleString('pt-BR')}
               </span>
               <span className="home-figure__note">pastas neste computador</span>
             </button>
             <div className="home-figure">
-              <span className="home-figure__label">Documentos a resolver</span>
+              <span className="home-figure__label">
+                <Icon name="document" size={16} />
+                Documentos a resolver
+              </span>
               <span className="home-figure__value">
                 {documentsToSolve.toLocaleString('pt-BR')}
               </span>
-              <span className="home-figure__note">
-                {documentsToSolve === 0
-                  ? 'nenhum pendente ou incorreto'
-                  : `${plural(overview.documents_pending, 'pendente', 'pendentes')} · ${plural(overview.documents_incorrect, 'incorreto', 'incorretos')}`}
-              </span>
+              <Meter
+                parts={[
+                  { tone: 'warn', value: overview.documents_pending },
+                  { tone: 'bad', value: overview.documents_incorrect },
+                ]}
+              />
+              {documentsToSolve === 0 ? (
+                <span className="home-figure__note">
+                  nenhum pendente ou incorreto
+                </span>
+              ) : (
+                <span className="home-figure__note meter-keys">
+                  <span className="meter-key meter-key--warn">
+                    {plural(
+                      overview.documents_pending,
+                      'pendente',
+                      'pendentes',
+                    )}
+                  </span>
+                  <span className="meter-key meter-key--bad">
+                    {plural(
+                      overview.documents_incorrect,
+                      'incorreto',
+                      'incorretos',
+                    )}
+                  </span>
+                </span>
+              )}
             </div>
             <div
               className={`home-figure${overview.overdue_installments > 0 ? ' home-figure--alert' : ''}`}
             >
-              <span className="home-figure__label">Parcelas em atraso</span>
+              <span className="home-figure__label">
+                <Icon name="alert" size={16} />
+                Parcelas em atraso
+              </span>
               <span className="home-figure__value">
                 {overview.overdue_installments.toLocaleString('pt-BR')}
               </span>
@@ -182,18 +249,37 @@ export function HomePage({
                   : `${formatMoney(overview.overdue_amount_cents)} vencidos`}
               </span>
             </div>
-            <div className="home-figure">
-              <span className="home-figure__label">A receber</span>
+            <div className="home-figure home-figure--money">
+              <span className="home-figure__label">
+                <Icon name="money" size={16} />A receber
+              </span>
               <span className="home-figure__value">
-                {formatMoney(overview.receivable_amount_cents)}
+                <MoneyFigure cents={overview.receivable_amount_cents} />
               </span>
-              <span className="home-figure__note">
-                {overview.contracts_active === 0
-                  ? 'nenhum contrato ativo'
-                  : overview.overdue_amount_cents > 0
-                    ? `inclui ${formatMoney(overview.overdue_amount_cents)} vencidos`
+              {overview.overdue_amount_cents > 0 ? (
+                <>
+                  <Meter
+                    parts={[
+                      { tone: 'bad', value: overview.overdue_amount_cents },
+                      { tone: 'open', value: upcomingCents },
+                    ]}
+                  />
+                  <span className="home-figure__note meter-keys">
+                    <span className="meter-key meter-key--bad">
+                      {formatMoney(overview.overdue_amount_cents)} vencidos
+                    </span>
+                    <span className="meter-key meter-key--open">
+                      {formatMoney(upcomingCents)} a vencer
+                    </span>
+                  </span>
+                </>
+              ) : (
+                <span className="home-figure__note">
+                  {overview.contracts_active === 0
+                    ? 'nenhum contrato ativo'
                     : `em ${plural(overview.contracts_active, 'contrato ativo', 'contratos ativos')}`}
-              </span>
+                </span>
+              )}
             </div>
           </div>
 
@@ -225,6 +311,7 @@ export function HomePage({
                             onOpenClient(item.client_id, item.display_name)
                           }
                         >
+                          <FolderLabel name={item.display_name} />
                           <span className="attention-row__name">
                             <strong>{item.display_name}</strong>
                             <small>{attentionDetail(item)}</small>
@@ -260,8 +347,13 @@ export function HomePage({
                   <ul className="due-list ruled-list">
                     {overview.upcoming_installments.map((item) => (
                       <li key={item.installment_id}>
-                        <time dateTime={item.due_date}>
-                          {formatCivilDayMonth(item.due_date)}
+                        <time className="leaf" dateTime={item.due_date}>
+                          <span className="leaf__month">
+                            {civilLeaf(item.due_date).month}
+                          </span>
+                          <span className="leaf__day">
+                            {civilLeaf(item.due_date).day}
+                          </span>
                         </time>
                         <button
                           className="due-list__who"

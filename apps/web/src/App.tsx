@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 
 import { listAuditEvents, listRecentAuditEvents } from './audit/auditApi'
 import type { AuditCursor, AuditFilters } from './audit/auditApi'
@@ -69,6 +69,7 @@ import { HomePage } from './home/HomePage'
 import { LegacyImportPanel } from './imports/LegacyImportPanel'
 import { importLegacyArchive, previewLegacyImport } from './imports/importsApi'
 import { isTauriRuntime, pickImportFolder } from './lib/desktopShell'
+import { formatLongToday } from './lib/format'
 import { Brand } from './ui/Brand'
 import { Icon, type IconName } from './ui/Icon'
 
@@ -115,6 +116,8 @@ function Root() {
   const [openFolder, setOpenFolder] = useState<OpenFolder | null>(null)
   const [folderTab, setFolderTab] = useState<FolderTab>('summary')
   const [creatingClient, setCreatingClient] = useState(false)
+  const [clientsQuery, setClientsQuery] = useState<string | null>(null)
+  const [topSearch, setTopSearch] = useState('')
   const [backupBusy, setBackupBusy] = useState(false)
   const [backupReminder, setBackupReminder] = useState(false)
 
@@ -366,10 +369,23 @@ function Root() {
       // ao cliente que estava em tela, não à navegação seguinte.
       setOpenFolder(null)
       setCreatingClient(false)
+      setClientsQuery(null)
       setView(next)
     },
     [backupBusy],
   )
+
+  // A busca do topo leva à lista de clientes já filtrada pelo nome digitado.
+  function searchClients(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (backupBusy) return
+    const query = topSearch.trim()
+    setOpenFolder(null)
+    setCreatingClient(false)
+    setClientsQuery(query === '' ? null : query)
+    setTopSearch('')
+    setView('clients')
+  }
 
   const openClient = useCallback(
     (id: string, name: string, tab: FolderTab = 'summary') => {
@@ -383,6 +399,7 @@ function Root() {
 
   const startNewClient = useCallback(() => {
     setOpenFolder(null)
+    setClientsQuery(null)
     setCreatingClient(true)
     setView('clients')
   }, [])
@@ -494,129 +511,159 @@ function Root() {
       </aside>
 
       <main className="workspace-main">
-        <div className="workspace-content">
-          {backupReminder && view === 'home' && (
-            <div className="backup-reminder-banner" role="status">
-              <span>
-                Está na hora de fazer uma nova cópia do Delta Force no HD
-                externo.
-              </span>
-              <button
-                className="secondary-button compact-button"
-                disabled={backupBusy}
-                onClick={() => goTo('backups')}
+        <div className="workspace-panel">
+          <header className="workspace-topbar">
+            <p className="workspace-topbar__today">{formatLongToday()}</p>
+            {view !== 'clients' && (
+              <form
+                className="topbar-search"
+                role="search"
+                onSubmit={searchClients}
               >
-                Fazer cópia
-              </button>
-            </div>
-          )}
-          {view === 'backups' ? (
-            <BackupPage
-              get={authenticatedGet}
-              request={authenticatedRequest}
-              available={isTauriRuntime()}
-              onBack={() => goTo('home')}
-              onBusyChange={setBackupBusy}
-              onBackupCreated={() => setBackupReminder(false)}
-              onReminderChange={setBackupReminder}
-              onRestored={() => {
-                setView('home')
-                setOpenFolder(null)
-                setLogoutNotice(
-                  'Backup restaurado. Entre com a conta presente no backup.',
-                )
-                invalidateSession()
-              }}
-            />
-          ) : view === 'history' ? (
-            <AuditHistoryPage
-              loadPage={loadAuditPage}
-              onBack={() => goTo('home')}
-            />
-          ) : view === 'imports' ? (
-            <LegacyImportPanel
-              previewImport={previewImport}
-              runImport={runImport}
-              onBack={() => goTo('home')}
-              pickFolder={isTauriRuntime() ? pickImportFolder : undefined}
-            />
-          ) : view === 'communications' ? (
-            <CommunicationsPage
-              loadTemplates={loadTemplates}
-              createTemplate={createTemplate}
-              updateTemplate={updateTemplate}
-              deleteTemplate={deleteTemplate}
-              loadCandidates={loadCandidates}
-              loadSenderSettings={loadSenderSettings}
-              saveSenderSettings={saveSenderSettings}
-              sendBatch={sendBatch}
-              loadDispatches={loadDispatches}
-              onBack={() => goTo('home')}
-              onEditClient={(id, name) => openClient(id, name, 'data')}
-            />
-          ) : view === 'folder' && openFolder !== null ? (
-            <ClientFolderPage
-              key={openFolder.id}
-              folderId={openFolder.id}
-              initialName={openFolder.name}
-              tab={folderTab}
-              onTabChange={setFolderTab}
-              onBack={() => goTo('clients')}
-              loadFolder={loadFolder}
-              updateFolder={updateClient}
-              exportProfile={exportProfile}
-              loadSummaryDocuments={loadSummaryDocuments}
-              loadContracts={loadContracts}
-              renderDocuments={(folder, focusAttach, onChanged) => (
-                <ClientDocumentsPanel
-                  embedded
-                  focusAttach={focusAttach}
-                  onChanged={onChanged}
-                  folder={folder}
-                  loadPage={loadDocumentsPage}
-                  attachDocument={attachDocument}
-                  exportDocument={exportDocument}
-                  openDocument={openDocument}
-                  updateStatus={updateDocumentStatus}
-                />
-              )}
-              renderContracts={(folder, onChanged) => (
-                <ContractsPanel
-                  embedded
-                  onChanged={onChanged}
-                  folder={folder}
-                  loadContracts={loadContracts}
-                  createContract={createContract}
-                  recordPayment={recordContractPayment}
-                  cancelContract={cancelContract}
-                />
-              )}
-            />
-          ) : view === 'clients' ? (
-            <ClientsPage
-              key={creatingClient ? 'creating' : 'list'}
-              loadPage={loadClientsPage}
-              createFolder={createClient}
-              startCreating={creatingClient}
-              onCreateClosed={() => setCreatingClient(false)}
-              onOpenFolder={(folder) =>
-                openClient(folder.id, folder.display_name)
-              }
-            />
-          ) : (
-            <HomePage
-              loadOverview={loadHome}
-              onOpenClient={openClient}
-              onOpenClients={() => goTo('clients')}
-              onNewClient={startNewClient}
-              activity={
-                <RecentActivity
-                  loadEvents={loadRecentActivity}
-                  onViewAll={() => goTo('history')}
-                />
-              }
-            />
-          )}
+                <div className="search-box">
+                  <label htmlFor="topbar-search" className="sr-only">
+                    Buscar cliente pelo nome
+                  </label>
+                  <Icon name="search" size={16} />
+                  <input
+                    id="topbar-search"
+                    type="search"
+                    value={topSearch}
+                    disabled={backupBusy}
+                    onChange={(event) => setTopSearch(event.target.value)}
+                    placeholder="Buscar cliente pelo nome"
+                    autoComplete="off"
+                  />
+                </div>
+              </form>
+            )}
+          </header>
+          <div className="workspace-content">
+            {backupReminder && view === 'home' && (
+              <div className="backup-reminder-banner" role="status">
+                <span>
+                  Está na hora de fazer uma nova cópia do Delta Force no HD
+                  externo.
+                </span>
+                <button
+                  className="secondary-button compact-button"
+                  disabled={backupBusy}
+                  onClick={() => goTo('backups')}
+                >
+                  Fazer cópia
+                </button>
+              </div>
+            )}
+            {view === 'backups' ? (
+              <BackupPage
+                get={authenticatedGet}
+                request={authenticatedRequest}
+                available={isTauriRuntime()}
+                onBack={() => goTo('home')}
+                onBusyChange={setBackupBusy}
+                onBackupCreated={() => setBackupReminder(false)}
+                onReminderChange={setBackupReminder}
+                onRestored={() => {
+                  setView('home')
+                  setOpenFolder(null)
+                  setLogoutNotice(
+                    'Backup restaurado. Entre com a conta presente no backup.',
+                  )
+                  invalidateSession()
+                }}
+              />
+            ) : view === 'history' ? (
+              <AuditHistoryPage
+                loadPage={loadAuditPage}
+                onBack={() => goTo('home')}
+              />
+            ) : view === 'imports' ? (
+              <LegacyImportPanel
+                previewImport={previewImport}
+                runImport={runImport}
+                onBack={() => goTo('home')}
+                pickFolder={isTauriRuntime() ? pickImportFolder : undefined}
+              />
+            ) : view === 'communications' ? (
+              <CommunicationsPage
+                loadTemplates={loadTemplates}
+                createTemplate={createTemplate}
+                updateTemplate={updateTemplate}
+                deleteTemplate={deleteTemplate}
+                loadCandidates={loadCandidates}
+                loadSenderSettings={loadSenderSettings}
+                saveSenderSettings={saveSenderSettings}
+                sendBatch={sendBatch}
+                loadDispatches={loadDispatches}
+                onBack={() => goTo('home')}
+                onEditClient={(id, name) => openClient(id, name, 'data')}
+              />
+            ) : view === 'folder' && openFolder !== null ? (
+              <ClientFolderPage
+                key={openFolder.id}
+                folderId={openFolder.id}
+                initialName={openFolder.name}
+                tab={folderTab}
+                onTabChange={setFolderTab}
+                onBack={() => goTo('clients')}
+                loadFolder={loadFolder}
+                updateFolder={updateClient}
+                exportProfile={exportProfile}
+                loadSummaryDocuments={loadSummaryDocuments}
+                loadContracts={loadContracts}
+                renderDocuments={(folder, focusAttach, onChanged) => (
+                  <ClientDocumentsPanel
+                    embedded
+                    focusAttach={focusAttach}
+                    onChanged={onChanged}
+                    folder={folder}
+                    loadPage={loadDocumentsPage}
+                    attachDocument={attachDocument}
+                    exportDocument={exportDocument}
+                    openDocument={openDocument}
+                    updateStatus={updateDocumentStatus}
+                  />
+                )}
+                renderContracts={(folder, onChanged) => (
+                  <ContractsPanel
+                    embedded
+                    onChanged={onChanged}
+                    folder={folder}
+                    loadContracts={loadContracts}
+                    createContract={createContract}
+                    recordPayment={recordContractPayment}
+                    cancelContract={cancelContract}
+                  />
+                )}
+              />
+            ) : view === 'clients' ? (
+              <ClientsPage
+                key={creatingClient ? 'creating' : `list:${clientsQuery ?? ''}`}
+                loadPage={loadClientsPage}
+                initialQuery={clientsQuery}
+                createFolder={createClient}
+                startCreating={creatingClient}
+                onCreateClosed={() => setCreatingClient(false)}
+                onOpenFolder={(folder) =>
+                  openClient(folder.id, folder.display_name)
+                }
+              />
+            ) : (
+              <HomePage
+                loadOverview={loadHome}
+                onOpenClient={openClient}
+                onOpenClients={() => goTo('clients')}
+                onNewClient={startNewClient}
+                ownerName={user.full_name}
+                activity={
+                  <RecentActivity
+                    loadEvents={loadRecentActivity}
+                    onViewAll={() => goTo('history')}
+                  />
+                }
+              />
+            )}
+          </div>
         </div>
       </main>
     </div>
