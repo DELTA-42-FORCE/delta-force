@@ -7,7 +7,10 @@ from uuid import UUID, uuid4
 import pytest
 
 from crm_api.application.audit.record_audit_event import RecordAuditEventUseCase
-from crm_api.application.overview.get_overview import GetOverviewUseCase
+from crm_api.application.overview.get_overview import (
+    GetOverviewUseCase,
+    month_window,
+)
 from crm_api.domain.audit.entities import (
     AuditAction,
     AuditEvent,
@@ -17,6 +20,7 @@ from crm_api.domain.audit.entities import (
 )
 from crm_api.domain.overview.entities import (
     AttentionClient,
+    MonthlyInstallments,
     OverviewTotals,
     RecentClient,
     UpcomingInstallment,
@@ -90,6 +94,19 @@ class FakeOverviewRepository:
         self.calls["recent"] = limit
         return []
 
+    async def monthly_installments(
+        self, *, as_of: date, start: date, end: date
+    ) -> list[MonthlyInstallments]:
+        self.calls["monthly"] = (as_of, start, end)
+        return [
+            MonthlyInstallments(
+                month=date(2026, 10, 1),
+                paid_cents=20_000,
+                overdue_cents=10_000,
+                upcoming_cents=0,
+            )
+        ]
+
 
 def _build(
     fail: bool = False,
@@ -121,6 +138,19 @@ async def test_overview_audits_a_single_view_and_commits() -> None:
     assert repository.calls["attention"] == (date(2026, 11, 30), 8)
     assert repository.calls["upcoming"] == (date(2026, 11, 30), date(2026, 12, 30), 8)
     assert repository.calls["recent"] == 5
+    assert repository.calls["monthly"] == (
+        date(2026, 11, 30),
+        date(2026, 8, 1),
+        date(2027, 3, 31),
+    )
+    assert [item.month for item in overview.monthly_installments] == month_window(
+        date(2026, 11, 30)
+    )
+    october = overview.monthly_installments[2]
+    assert (october.paid_cents, october.overdue_cents) == (20_000, 10_000)
+    assert overview.monthly_installments[0] == MonthlyInstallments(
+        date(2026, 8, 1), 0, 0, 0
+    )
     assert transaction.commit_calls == 1
     assert transaction.rollback_calls == 0
     assert len(events.events) == 1
@@ -140,3 +170,16 @@ async def test_overview_rolls_back_without_audit_on_error() -> None:
     assert events.events == []
     assert transaction.commit_calls == 0
     assert transaction.rollback_calls == 1
+
+
+def test_month_window_crosses_the_year_in_order() -> None:
+    assert month_window(date(2026, 1, 15)) == [
+        date(2025, 10, 1),
+        date(2025, 11, 1),
+        date(2025, 12, 1),
+        date(2026, 1, 1),
+        date(2026, 2, 1),
+        date(2026, 3, 1),
+        date(2026, 4, 1),
+        date(2026, 5, 1),
+    ]

@@ -33,6 +33,13 @@ class RecentClientResponse(BaseModel):
     updated_at: datetime
 
 
+class MonthlyInstallmentsResponse(BaseModel):
+    month: date
+    paid_cents: int
+    overdue_cents: int
+    upcoming_cents: int
+
+
 class OverviewResponse(BaseModel):
     as_of: date
     clients_total: int
@@ -43,6 +50,13 @@ class OverviewResponse(BaseModel):
     overdue_installments: int
     overdue_amount_cents: int
     receivable_amount_cents: int
+    clients_new_this_month: int
+    overdue_clients: int
+    documents_received: int
+    documents_untracked: int
+    contracted_amount_cents: int
+    received_amount_cents: int
     attention: list[AttentionClientResponse]
     upcoming_installments: list[UpcomingInstallmentResponse]
     recent_clients: list[RecentClientResponse]
+    monthly_installments: list[MonthlyInstallmentsResponse]

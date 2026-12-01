@@ -138,3 +138,50 @@ export function initialsOf(name: string): string {
   const last = words.length > 1 ? words[words.length - 1].charAt(0) : ''
   return `${first}${last}`.toUpperCase()
 }
+
+const MONTH_LONG = [
+  'janeiro',
+  'fevereiro',
+  'março',
+  'abril',
+  'maio',
+  'junho',
+  'julho',
+  'agosto',
+  'setembro',
+  'outubro',
+  'novembro',
+  'dezembro',
+] as const
+
+/** Mês de uma data civil "AAAA-MM-DD": { short: "dez", long: "dezembro", year }. */
+export function civilMonth(value: string): {
+  short: string
+  long: string
+  year: number
+} {
+  const [year, month] = value.split('-').map(Number)
+  return {
+    short: MONTH_SHORT[month - 1] ?? '',
+    long: MONTH_LONG[month - 1] ?? '',
+    year,
+  }
+}
+
+const COMPACT_MONEY = new Intl.NumberFormat('pt-BR', {
+  style: 'currency',
+  currency: 'BRL',
+  notation: 'compact',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 1,
+})
+
+/** Valor curto para eixo e rótulo de gráfico: "R$ 5 mil", "R$ 1,2 mi". */
+export function formatCompactMoney(cents: number): string {
+  return COMPACT_MONEY.format(cents / 100)
+}
+
+/** Percentual inteiro, sem casas: 0,256 → "26%". */
+export function formatPercent(ratio: number): string {
+  return `${Math.round(ratio * 100)}%`
+}

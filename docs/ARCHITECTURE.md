@@ -213,6 +213,21 @@ trazem o nome de identificação. A consulta é auditada como listagem de pastas
 mesma do domínio de contratos (parcela não paga com vencimento anterior a hoje,
 de contrato ativo); a interface não recalcula essa regra.
 
+Para os gráficos do Início, a mesma resposta traz:
+
+- pastas criadas no mês;
+- clientes com parcela vencida;
+- documentos recebidos e documentos sem acompanhamento;
+- valor contratado e valor recebido dos contratos ativos (sinal mais parcelas
+  pagas);
+- `monthly_installments`: para cada mês de vencimento, de três meses antes a
+  quatro depois do atual, quanto está pago, vencido e a vencer.
+
+`monthly_installments` exclui contratos cancelados. O banco agrupa por dia de
+vencimento, de forma portável, e o caso de uso devolve todos os meses da
+janela, inclusive os vazios. A interface só desenha esses números e preenche
+com zero os campos que um serviço local anterior não envie.
+
 Respostas 422 de validação devolvem apenas `type`, `loc` e `msg` de cada erro,
 sem o valor recebido, para que uma senha recusada nunca volte na resposta. O
 CORS expõe `Content-Disposition` para que o navegador e o app Windows leiam o

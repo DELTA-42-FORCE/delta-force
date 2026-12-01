@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from crm_api.domain.auth.entities import User
 from crm_api.domain.overview.entities import (
     AttentionClient,
+    MonthlyInstallments,
     Overview,
     OverviewTotals,
     RecentClient,
@@ -47,6 +48,12 @@ def _overview() -> Overview:
             overdue_installments=1,
             overdue_amount_cents=10_000,
             receivable_amount_cents=30_000,
+            clients_new_this_month=1,
+            overdue_clients=1,
+            documents_received=1,
+            documents_untracked=0,
+            contracted_amount_cents=600_000,
+            received_amount_cents=250_000,
         ),
         attention=(
             AttentionClient(
@@ -76,6 +83,14 @@ def _overview() -> Overview:
                 client_id=CLIENT_ID,
                 display_name="Cliente Sintético",
                 updated_at=datetime(2026, 11, 29, 12, tzinfo=UTC),
+            ),
+        ),
+        monthly_installments=(
+            MonthlyInstallments(
+                month=date(2026, 11, 1),
+                paid_cents=50_000,
+                overdue_cents=10_000,
+                upcoming_cents=0,
             ),
         ),
     )
@@ -136,6 +151,12 @@ def test_overview_returns_the_documented_shape(
         "overdue_installments": 1,
         "overdue_amount_cents": 10_000,
         "receivable_amount_cents": 30_000,
+        "clients_new_this_month": 1,
+        "overdue_clients": 1,
+        "documents_received": 1,
+        "documents_untracked": 0,
+        "contracted_amount_cents": 600_000,
+        "received_amount_cents": 250_000,
         "attention": [
             {
                 "client_id": str(CLIENT_ID),
@@ -164,6 +185,14 @@ def test_overview_returns_the_documented_shape(
                 "client_id": str(CLIENT_ID),
                 "display_name": "Cliente Sintético",
                 "updated_at": "2026-11-29T12:00:00Z",
+            }
+        ],
+        "monthly_installments": [
+            {
+                "month": "2026-11-01",
+                "paid_cents": 50_000,
+                "overdue_cents": 10_000,
+                "upcoming_cents": 0,
             }
         ],
     }

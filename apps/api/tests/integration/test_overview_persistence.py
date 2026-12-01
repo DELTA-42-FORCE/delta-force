@@ -45,13 +45,20 @@ class Seed:
     owner_id: UUID
 
 
-def _client(name: str, updated_at: datetime | None = None) -> ClientFolderModel:
-    return ClientFolderModel(
+def _client(
+    name: str,
+    updated_at: datetime | None = None,
+    created_at: datetime | None = None,
+) -> ClientFolderModel:
+    client = ClientFolderModel(
         id=uuid4(),
         display_name=name,
         profile_data={},
         updated_at=updated_at or datetime(2026, 1, 1, tzinfo=UTC),
     )
+    if created_at is not None:
+        client.created_at = created_at
+    return client
 
 
 def _document(client_id: UUID, status: str | None) -> DocumentModel:
@@ -171,6 +178,8 @@ async def test_totals_count_statuses_and_money_of_active_contracts_only(
 
     ana = _client("Ana Sintética")
     bia = _client("Bia Sintética")
+    # Pasta antiga: conta no total, mas não entre as novas do mês.
+    caio = _client("Caio Sintético", created_at=datetime(2020, 1, 1, tzinfo=UTC))
     documents = [
         _document(ana.id, "pending"),
         _document(ana.id, "pending"),
@@ -198,12 +207,12 @@ async def test_totals_count_statuses_and_money_of_active_contracts_only(
             installments=[(1, date(2026, 6, 1), True, 88_888)],
         ),
     ]
-    await _persist(seed, [ana, bia], documents, contracts)
+    await _persist(seed, [ana, bia, caio], documents, contracts)
 
     async with get_session_factory()() as session:
         totals = await SqlAlchemyOverviewRepository(session).totals(as_of=AS_OF)
 
-    assert totals.clients_total - baseline.clients_total == 2
+    assert totals.clients_total - baseline.clients_total == 3
     assert totals.documents_total - baseline.documents_total == 5
     assert totals.documents_pending - baseline.documents_pending == 2
     assert totals.documents_incorrect - baseline.documents_incorrect == 1
@@ -214,6 +223,119 @@ async def test_totals_count_statuses_and_money_of_active_contracts_only(
         totals.receivable_amount_cents - baseline.receivable_amount_cents
         == 11_111 + 22_222
     )
+
+
+async def test_totals_for_the_home_charts(seed: Seed) -> None:
+    # As pastas novas são criadas agora; o mês de referência é o de hoje.
+    today = date.today()
+    async with get_session_factory()() as session:
+        baseline = await SqlAlchemyOverviewRepository(session).totals(as_of=today)
+
+    ana = _client("Ana Gráfico Sintética")
+    bia = _client("Bia Gráfico Sintética")
+    caio = _client(
+        "Caio Gráfico Sintético", created_at=datetime(2020, 1, 1, tzinfo=UTC)
+    )
+    documents = [
+        _document(ana.id, "pending"),
+        _document(bia.id, "received_regular"),
+        _document(bia.id, "received_regular"),
+        _document(caio.id, None),
+    ]
+    long_ago = today - timedelta(days=90)
+    contracts = [
+        _contract(
+            ana.id,
+            installments=[
+                (1, long_ago, False, 10_000),  # vencida
+                (2, long_ago + timedelta(days=1), False, 10_000),  # vencida
+                (3, long_ago + timedelta(days=2), True, 30_000),  # paga
+            ],
+        ),
+        _contract(
+            bia.id,
+            status="cancelled",
+            installments=[(1, long_ago, False, 99_999)],
+        ),
+    ]
+    await _persist(seed, [ana, bia, caio], documents, contracts)
+
+    async with get_session_factory()() as session:
+        totals = await SqlAlchemyOverviewRepository(session).totals(as_of=today)
+
+    assert totals.clients_new_this_month - baseline.clients_new_this_month == 2
+    assert totals.overdue_clients - baseline.overdue_clients == 1
+    assert totals.documents_received - baseline.documents_received == 2
+    assert totals.documents_untracked - baseline.documents_untracked == 1
+    assert totals.contracted_amount_cents - baseline.contracted_amount_cents == 300_000
+    # Sinal fixo de R$ 2.000,00 mais a parcela paga; o cancelado não entra.
+    assert (
+        totals.received_amount_cents - baseline.received_amount_cents
+        == 200_000 + 30_000
+    )
+
+
+async def test_monthly_installments_split_by_due_month_and_situation(
+    seed: Seed,
+) -> None:
+    as_of = date(2031, 3, 15)
+    window = {"as_of": as_of, "start": date(2031, 1, 1), "end": date(2031, 4, 30)}
+    async with get_session_factory()() as session:
+        before = await SqlAlchemyOverviewRepository(session).monthly_installments(
+            **window
+        )
+
+    ana = _client("Ana Mensal Sintética")
+    contracts = [
+        _contract(
+            ana.id,
+            installments=[
+                (1, date(2031, 1, 10), True, 1_000),
+                (2, date(2031, 2, 5), False, 2_000),  # vencida
+                (3, date(2031, 3, 10), False, 3_000),  # vencida no mês atual
+                (4, date(2031, 3, 20), False, 4_000),  # a vencer
+                (5, date(2031, 4, 1), True, 5_000),  # paga adiantada
+                (6, date(2031, 5, 1), False, 6_000),  # fora da janela
+            ],
+        ),
+        _contract(
+            ana.id,
+            status="paid",
+            installments=[(1, date(2031, 2, 20), True, 7_000)],
+        ),
+        _contract(
+            ana.id,
+            status="cancelled",
+            installments=[(1, date(2031, 3, 12), False, 9_999)],
+        ),
+    ]
+    await _persist(seed, [ana], [], contracts)
+
+    async with get_session_factory()() as session:
+        after = await SqlAlchemyOverviewRepository(session).monthly_installments(
+            **window
+        )
+
+    def by_month(items):
+        return {
+            item.month: (item.paid_cents, item.overdue_cents, item.upcoming_cents)
+            for item in items
+        }
+
+    old, new = by_month(before), by_month(after)
+    zero = (0, 0, 0)
+
+    def delta(month: date) -> tuple[int, int, int]:
+        return tuple(  # type: ignore[return-value]
+            a - b for a, b in zip(new.get(month, zero), old.get(month, zero))
+        )
+
+    assert delta(date(2031, 1, 1)) == (1_000, 0, 0)
+    assert delta(date(2031, 2, 1)) == (7_000, 2_000, 0)
+    assert delta(date(2031, 3, 1)) == (0, 3_000, 4_000)
+    assert delta(date(2031, 4, 1)) == (5_000, 0, 0)
+    assert set(new) <= {date(2031, month, 1) for month in range(1, 5)}
+    assert [item.month for item in after] == sorted(item.month for item in after)
 
 
 async def test_attention_ordering_and_exclusion_of_clients_without_issues(

@@ -11,6 +11,7 @@ from crm_api.presentation.auth.dependencies import CurrentUser
 from crm_api.presentation.overview.dependencies import get_overview_use_case
 from crm_api.presentation.overview.schemas import (
     AttentionClientResponse,
+    MonthlyInstallmentsResponse,
     OverviewResponse,
     RecentClientResponse,
     UpcomingInstallmentResponse,
@@ -36,5 +37,9 @@ async def get_overview(
         ],
         recent_clients=[
             RecentClientResponse(**asdict(i)) for i in overview.recent_clients
+        ],
+        monthly_installments=[
+            MonthlyInstallmentsResponse(**asdict(i))
+            for i in overview.monthly_installments
         ],
     )

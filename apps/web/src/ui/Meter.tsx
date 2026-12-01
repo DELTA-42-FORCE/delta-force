@@ -3,7 +3,7 @@
  * A parte "open" é hachurada a lápis, como o que ainda não aconteceu.
  * É só desenho: o número e o texto ao lado dizem o mesmo para leitor de tela.
  */
-export type MeterTone = 'ok' | 'warn' | 'bad' | 'ink' | 'open'
+export type MeterTone = 'ok' | 'warn' | 'bad' | 'ink' | 'due' | 'open'
 
 export function Meter({
   parts,

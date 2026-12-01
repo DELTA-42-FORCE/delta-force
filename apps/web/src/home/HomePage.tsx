@@ -11,7 +11,9 @@ import {
 import { FolderLabel } from '../ui/FolderLabel'
 import { Icon } from '../ui/Icon'
 import { Meter } from '../ui/Meter'
+import { DocumentsMix } from './DocumentsMix'
 import type { AttentionClient, Overview } from './homeApi'
+import { MonthlyInstallmentsChart } from './MonthlyInstallmentsChart'
 
 interface HomePageProps {
   loadOverview: () => Promise<Overview>
@@ -34,6 +36,24 @@ function MoneyFigure({ cents }: { cents: number }) {
       <span className="figure-currency">{'R$\u00a0'}</span>
       {match[1]}
     </>
+  )
+}
+
+const UNIT_LIMIT = 12
+
+/** Uma casinha por parcela atrasada, como na régua da pasta; o resto vira "+N". */
+function UnitBlocks({ count }: { count: number }) {
+  if (count <= 0) return null
+  const shown = Math.min(count, UNIT_LIMIT)
+  return (
+    <span className="unit-blocks" aria-hidden="true">
+      {Array.from({ length: shown }, (_, index) => (
+        <span key={index} className="unit-blocks__cell" />
+      ))}
+      {count > shown && (
+        <span className="unit-blocks__more">+{count - shown}</span>
+      )}
+    </span>
   )
 }
 
@@ -188,17 +208,40 @@ export function HomePage({
               onClick={onOpenClients}
             >
               <span className="home-figure__label">
-                <Icon name="clients" size={16} />
+                <span
+                  className="figure-chip figure-chip--due"
+                  aria-hidden="true"
+                >
+                  <Icon name="clients" size={16} />
+                </span>
                 Clientes
               </span>
               <span className="home-figure__value">
                 {overview.clients_total.toLocaleString('pt-BR')}
               </span>
-              <span className="home-figure__note">pastas neste computador</span>
+              <span className="home-figure__note">
+                {overview.clients_new_this_month > 0 ? (
+                  <span className="figure-delta">
+                    +
+                    {plural(
+                      overview.clients_new_this_month,
+                      'novo este mês',
+                      'novos este mês',
+                    )}
+                  </span>
+                ) : (
+                  'nenhum novo este mês'
+                )}
+              </span>
             </button>
             <div className="home-figure">
               <span className="home-figure__label">
-                <Icon name="document" size={16} />
+                <span
+                  className="figure-chip figure-chip--pending"
+                  aria-hidden="true"
+                >
+                  <Icon name="document" size={16} />
+                </span>
                 Documentos a resolver
               </span>
               <span className="home-figure__value">
@@ -237,50 +280,81 @@ export function HomePage({
               className={`home-figure${overview.overdue_installments > 0 ? ' home-figure--alert' : ''}`}
             >
               <span className="home-figure__label">
-                <Icon name="alert" size={16} />
+                <span
+                  className="figure-chip figure-chip--late"
+                  aria-hidden="true"
+                >
+                  <Icon name="alert" size={16} />
+                </span>
                 Parcelas em atraso
               </span>
               <span className="home-figure__value">
                 {overview.overdue_installments.toLocaleString('pt-BR')}
               </span>
+              <UnitBlocks count={overview.overdue_installments} />
               <span className="home-figure__note">
                 {overview.overdue_installments === 0
                   ? 'tudo em dia'
-                  : `${formatMoney(overview.overdue_amount_cents)} vencidos`}
+                  : `${formatMoney(overview.overdue_amount_cents)} de ${plural(overview.overdue_clients, 'cliente', 'clientes')}`}
               </span>
             </div>
             <div className="home-figure home-figure--money">
               <span className="home-figure__label">
-                <Icon name="money" size={16} />A receber
+                <span
+                  className="figure-chip figure-chip--paid"
+                  aria-hidden="true"
+                >
+                  <Icon name="money" size={16} />
+                </span>
+                A receber
               </span>
               <span className="home-figure__value">
                 <MoneyFigure cents={overview.receivable_amount_cents} />
               </span>
-              {overview.overdue_amount_cents > 0 ? (
+              {overview.contracted_amount_cents > 0 ? (
                 <>
+                  {/* O contrato inteiro numa barra: o que entrou, o que
+                      venceu sem pagamento e o que ainda vai vencer. */}
                   <Meter
                     parts={[
+                      { tone: 'ok', value: overview.received_amount_cents },
                       { tone: 'bad', value: overview.overdue_amount_cents },
-                      { tone: 'open', value: upcomingCents },
+                      { tone: 'due', value: upcomingCents },
                     ]}
                   />
-                  <span className="home-figure__note meter-keys">
-                    <span className="meter-key meter-key--bad">
-                      {formatMoney(overview.overdue_amount_cents)} vencidos
+                  <span className="home-figure__note meter-keys meter-keys--stack">
+                    <span className="meter-key meter-key--ok">
+                      {formatMoney(overview.received_amount_cents)} recebidos
                     </span>
-                    <span className="meter-key meter-key--open">
+                    {overview.overdue_amount_cents > 0 && (
+                      <span className="meter-key meter-key--bad">
+                        {formatMoney(overview.overdue_amount_cents)} vencidos
+                      </span>
+                    )}
+                    <span className="meter-key meter-key--due">
                       {formatMoney(upcomingCents)} a vencer
                     </span>
                   </span>
                 </>
               ) : (
-                <span className="home-figure__note">
-                  {overview.contracts_active === 0
-                    ? 'nenhum contrato ativo'
-                    : `em ${plural(overview.contracts_active, 'contrato ativo', 'contratos ativos')}`}
-                </span>
+                <span className="home-figure__note">nenhum contrato ativo</span>
               )}
             </div>
+          </div>
+
+          <div className="home-charts">
+            <MonthlyInstallmentsChart
+              months={overview.monthly_installments}
+              asOf={overview.as_of}
+              overdueAmountCents={overview.overdue_amount_cents}
+            />
+            <DocumentsMix
+              received={overview.documents_received}
+              pending={overview.documents_pending}
+              incorrect={overview.documents_incorrect}
+              untracked={overview.documents_untracked}
+              onOpenClients={onOpenClients}
+            />
           </div>
 
           <div className="home-grid">

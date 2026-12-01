@@ -37,6 +37,16 @@
   --bad-soft: #fbe9e5;
   --focus: #2f5fb3;
 
+  /* Cores dos gráficos, conferidas com o validador de daltonismo da skill
+     dataviz sobre a folha (#fffefb): pago, vencido, a vencer, pendente. */
+  --chart-paid: #1d7546;
+  --chart-paid-soft: #dcefe3;
+  --chart-late: #ee6a55;
+  --chart-due: #4a7fe0;
+  --chart-due-soft: #e4ebfb;
+  --chart-pending: #dca21a;
+  --chart-none: #cfc8b9;
+
   --radius-tag: 4px;
   --radius-control: 8px;
   --radius-card: 12px;
@@ -1245,8 +1255,8 @@ p[role='alert']:not([class]) {
 .home-figures {
   display: grid;
   grid-template-columns:
-    minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)
-    minmax(0, 1.35fr);
+    minmax(0, 0.8fr) minmax(0, 1.12fr) minmax(0, 1fr)
+    minmax(0, 1.3fr);
   gap: 1rem;
 }
 
@@ -1317,9 +1327,452 @@ button.home-figure {
 }
 
 .home-figure--alert .home-figure__value,
-.home-figure--alert .home-figure__note,
-.home-figure--alert .home-figure__label .icon {
+.home-figure--alert .home-figure__note {
   color: var(--bad);
+}
+
+/* Etiqueta colorida do número: a mesma cor que ele tem nos gráficos. */
+.figure-chip {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 7px;
+}
+
+.home-figure__label .figure-chip .icon {
+  color: inherit;
+}
+
+.figure-chip--due {
+  color: #2c55a8;
+  background: var(--chart-due-soft);
+}
+
+.figure-chip--pending {
+  color: #8a5f04;
+  background: #faefd2;
+}
+
+.figure-chip--late {
+  color: #b23a2a;
+  background: #fde6e1;
+}
+
+.figure-chip--paid {
+  color: var(--chart-paid);
+  background: var(--chart-paid-soft);
+}
+
+.unit-blocks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 0.55rem;
+}
+
+.unit-blocks__cell {
+  width: 1.05rem;
+  height: 1.05rem;
+  background: var(--chart-late);
+  border-radius: 4px;
+}
+
+.unit-blocks__more {
+  margin-left: 0.2rem;
+  color: var(--bad);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.figure-delta {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+/* ---------- Gráficos do Início ---------- */
+
+.home-charts {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(19rem, 1fr);
+  gap: 1.25rem;
+  align-items: stretch;
+}
+
+@media (max-width: 1100px) {
+  .home-charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.chart-card {
+  gap: 1rem;
+}
+
+.chart-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+}
+
+.chart-card__title {
+  display: grid;
+  gap: 0.3rem;
+  max-width: 34rem;
+}
+
+.chart-card__title p {
+  color: var(--ink-2);
+  font-size: 0.93rem;
+}
+
+.chart-card__alert {
+  color: var(--bad);
+  font-weight: 600;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.2rem;
+  color: var(--ink-2);
+  font-size: 0.88rem;
+}
+
+.chart-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.chart-key::before {
+  width: 0.72rem;
+  height: 0.72rem;
+  flex: none;
+  border-radius: 3px;
+  content: '';
+}
+
+.chart-key--paid::before {
+  background: var(--chart-paid);
+}
+
+.chart-key--late::before {
+  background: var(--chart-late);
+}
+
+.chart-key--due::before {
+  background: var(--chart-due);
+}
+
+.chart-key--pending::before {
+  background: var(--chart-pending);
+}
+
+.chart-key--none::before {
+  background: var(--chart-none);
+}
+
+/* Colunas por mês: eixo à esquerda, grade fina, mês atual em faixa clara. */
+.monthly-plot {
+  --plot-height: 14.5rem;
+
+  display: grid;
+  grid-template-columns: 3.4rem minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+.monthly-plot__axis {
+  position: relative;
+  height: var(--plot-height);
+}
+
+.monthly-plot__axis li {
+  position: absolute;
+  right: 0;
+  color: var(--ink-3);
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transform: translateY(50%);
+}
+
+.monthly-plot__area {
+  position: relative;
+  min-width: 0;
+}
+
+.monthly-plot__grid {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--plot-height);
+  pointer-events: none;
+}
+
+.monthly-plot__grid span {
+  position: absolute;
+  right: 0;
+  left: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.monthly-plot__columns {
+  position: relative;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+}
+
+.month-col {
+  position: relative;
+  display: grid;
+  grid-template-rows: var(--plot-height) auto;
+  border-radius: 8px;
+  outline: none;
+  cursor: default;
+}
+
+.month-col--current {
+  background: rgb(74 127 224 / 7%);
+}
+
+.month-col:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.month-col__plot {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: var(--plot-height);
+}
+
+.month-col__stack {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  width: min(2.25rem, 62%);
+}
+
+.month-col__part {
+  min-height: 3px;
+}
+
+/* A ponta de cima arredonda; a base fica reta, apoiada no eixo. */
+.month-col__part:last-child {
+  border-radius: 5px 5px 0 0;
+}
+
+.month-col__part--paid {
+  background: var(--chart-paid);
+}
+
+.month-col__part--late {
+  background: var(--chart-late);
+}
+
+.month-col__part--due {
+  background: var(--chart-due);
+}
+
+.month-col__value {
+  position: absolute;
+  left: 50%;
+  margin-bottom: 0.3rem;
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.month-col__label {
+  display: grid;
+  justify-items: center;
+  padding: 0.45rem 0 0.35rem;
+  color: var(--ink-2);
+  font-size: 0.88rem;
+  line-height: 1.2;
+}
+
+.month-col__label small {
+  color: #2c55a8;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.month-col--current .month-col__label {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.month-col__tip {
+  position: absolute;
+  top: 0.25rem;
+  left: 50%;
+  z-index: 3;
+  display: grid;
+  gap: 0.2rem;
+  min-width: 11.5rem;
+  padding: 0.6rem 0.75rem;
+  color: #fff;
+  background: var(--ink);
+  border-radius: 8px;
+  box-shadow: var(--shadow-raised);
+  font-size: 0.84rem;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%);
+  transition: opacity 120ms var(--ease-out);
+}
+
+.month-col__tip strong::first-letter {
+  text-transform: uppercase;
+}
+
+.month-col--start .month-col__tip {
+  left: 0;
+  transform: none;
+}
+
+.month-col--end .month-col__tip {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
+.month-col:hover .month-col__tip,
+.month-col:focus-visible .month-col__tip {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .month-col__tip {
+    transition: none;
+  }
+}
+
+.chart-table summary {
+  width: fit-content;
+  color: var(--blue);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chart-table__scroll {
+  overflow-x: auto;
+}
+
+.chart-table table {
+  width: 100%;
+  margin-top: 0.6rem;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-table th,
+.chart-table td {
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid var(--rule);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.chart-table thead th {
+  color: var(--ink-2);
+  font-family: var(--font-stamp);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.chart-table th[scope='row'],
+.chart-table thead th:first-child {
+  font-weight: 500;
+  text-align: left;
+}
+
+/* Situação dos documentos: uma barra alta, cada parte do tamanho da fatia. */
+.mix-card {
+  gap: 0.85rem;
+}
+
+.mix-card__total {
+  color: var(--ink-2);
+}
+
+.mix-card__total strong {
+  margin-right: 0.2rem;
+  color: var(--ink);
+  font-size: 2.3rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.mix-card__finding {
+  color: var(--ink-2);
+  font-size: 0.92rem;
+}
+
+.mix-bar {
+  display: flex;
+  gap: 2px;
+  height: 1.75rem;
+}
+
+.mix-bar__part {
+  display: flex;
+  align-items: center;
+  min-width: 0.4rem;
+  padding: 0 0.5rem;
+  color: var(--ink);
+  border-radius: 4px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.mix-bar__part--paid {
+  color: #fff;
+  background: var(--chart-paid);
+}
+
+.mix-bar__part--pending {
+  background: var(--chart-pending);
+}
+
+.mix-bar__part--late {
+  background: var(--chart-late);
+}
+
+.mix-bar__part--none {
+  background: var(--chart-none);
+}
+
+.mix-legend > li {
+  display: flex;
+  padding: 0.45rem 0;
+  border-top: 1px solid var(--rule);
+  font-size: 0.92rem;
+}
+
+.mix-legend > li:first-child {
+  border-top: 0;
+}
+
+.mix-legend strong {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
 }
 
 .home-figure .meter {
@@ -1331,6 +1784,11 @@ button.home-figure {
   display: flex;
   flex-wrap: wrap;
   gap: 0.1rem 0.85rem;
+}
+
+.meter-keys--stack {
+  flex-direction: column;
+  gap: 0.05rem;
 }
 
 .meter-key {
@@ -1348,12 +1806,20 @@ button.home-figure {
   content: '';
 }
 
+.meter-key--ok::before {
+  background: var(--chart-paid);
+}
+
 .meter-key--warn::before {
-  background: #c98a1c;
+  background: var(--chart-pending);
 }
 
 .meter-key--bad::before {
-  background: var(--bad);
+  background: var(--chart-late);
+}
+
+.meter-key--due::before {
+  background: var(--chart-due);
 }
 
 .meter-key--open::before {
@@ -1386,15 +1852,19 @@ button.home-figure {
 }
 
 .meter__part--ok {
-  background: var(--ok);
+  background: var(--chart-paid);
 }
 
 .meter__part--warn {
-  background: #c98a1c;
+  background: var(--chart-pending);
 }
 
 .meter__part--bad {
-  background: var(--bad);
+  background: var(--chart-late);
+}
+
+.meter__part--due {
+  background: var(--chart-due);
 }
 
 .meter__part--ink {
@@ -2357,7 +2827,7 @@ button.home-figure {
 /* Parcela vencida: fio vermelho na margem, como marca de caneta no livro. */
 .contract-installment--late {
   background: #fdf4f2;
-  box-shadow: inset 3px 0 0 var(--bad);
+  box-shadow: inset 3px 0 0 var(--chart-late);
 }
 
 .contract-installment:last-child {
@@ -2421,7 +2891,7 @@ button.home-figure {
 .ruler__cell--signal {
   flex: 1.6 1 0;
   color: #fff;
-  background: var(--ok);
+  background: var(--chart-paid);
   font-family: var(--font-stamp);
   font-size: 0.72rem;
   letter-spacing: 0.06em;
@@ -2430,21 +2900,19 @@ button.home-figure {
 
 .ruler__cell--paid {
   color: #fff;
-  background: var(--ok);
+  background: var(--chart-paid);
 }
 
 .ruler__cell--late {
-  color: #fff;
-  background: var(--bad);
+  color: var(--ink);
+  background: var(--chart-late);
 }
 
+/* A vencer: o azul do gráfico, ainda claro, como casa por preencher. */
 .ruler__cell--open {
-  background: repeating-linear-gradient(
-    135deg,
-    var(--rule) 0 1.5px,
-    var(--sheet) 1.5px 5px
-  );
-  box-shadow: inset 0 0 0 1px var(--rule-strong);
+  color: #2c55a8;
+  background: var(--chart-due-soft);
+  box-shadow: inset 0 0 0 1px rgb(74 127 224 / 45%);
 }
 
 .ruler__track--dense .ruler__cell:not(.ruler__cell--signal) {
@@ -2478,20 +2946,16 @@ button.home-figure {
 }
 
 .ruler__key--paid::before {
-  background: var(--ok);
+  background: var(--chart-paid);
 }
 
 .ruler__key--late::before {
-  background: var(--bad);
+  background: var(--chart-late);
 }
 
 .ruler__key--open::before {
-  background: repeating-linear-gradient(
-    135deg,
-    var(--rule-strong) 0 1.5px,
-    var(--sheet) 1.5px 4px
-  );
-  box-shadow: inset 0 0 0 1px var(--rule-strong);
+  background: var(--chart-due-soft);
+  box-shadow: inset 0 0 0 1px rgb(74 127 224 / 45%);
 }
 
 .contract-installment--paid .contract-installment__number {

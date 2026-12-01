@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -15,9 +15,30 @@ const EMPTY: Overview = {
   overdue_installments: 0,
   overdue_amount_cents: 0,
   receivable_amount_cents: 0,
+  clients_new_this_month: 0,
+  overdue_clients: 0,
+  documents_received: 0,
+  documents_untracked: 0,
+  contracted_amount_cents: 0,
+  received_amount_cents: 0,
   attention: [],
   upcoming_installments: [],
   recent_clients: [],
+  monthly_installments: [],
+}
+
+function month(
+  value: string,
+  paid: number,
+  overdue: number,
+  upcoming: number,
+): Overview['monthly_installments'][number] {
+  return {
+    month: value,
+    paid_cents: paid,
+    overdue_cents: overdue,
+    upcoming_cents: upcoming,
+  }
 }
 
 const BUSY: Overview = {
@@ -30,6 +51,12 @@ const BUSY: Overview = {
   overdue_installments: 4,
   overdue_amount_cents: 400_000,
   receivable_amount_cents: 1_800_000,
+  clients_new_this_month: 2,
+  overdue_clients: 2,
+  documents_received: 100,
+  documents_untracked: 17,
+  contracted_amount_cents: 2_400_000,
+  received_amount_cents: 600_000,
   attention: [
     {
       client_id: 'c1',
@@ -69,6 +96,16 @@ const BUSY: Overview = {
       updated_at: '2026-11-30T12:00:00Z',
     },
   ],
+  monthly_installments: [
+    month('2026-08-01', 0, 0, 0),
+    month('2026-09-01', 100_000, 100_000, 0),
+    month('2026-10-01', 200_000, 200_000, 0),
+    month('2026-11-01', 100_000, 100_000, 100_000),
+    month('2026-12-01', 0, 0, 300_000),
+    month('2027-01-01', 0, 0, 300_000),
+    month('2027-02-01', 0, 0, 300_000),
+    month('2027-03-01', 0, 0, 200_000),
+  ],
 }
 
 function renderHome(load: () => Promise<Overview>) {
@@ -95,13 +132,59 @@ describe('HomePage', () => {
     expect(await screen.findByText('48')).toBeVisible()
     expect(screen.getByText('2 pendentes')).toBeVisible()
     expect(screen.getByText('1 incorreto')).toBeVisible()
-    // O valor vencido aparece no cartão de atraso e na legenda do a receber.
-    expect(screen.getAllByText('R$ 4.000,00 vencidos')).toHaveLength(2)
+    expect(screen.getByText('+2 novos este mês')).toBeVisible()
+    expect(screen.getByText('R$ 4.000,00 de 2 clientes')).toBeVisible()
+    expect(screen.getByText('R$ 4.000,00 vencidos')).toBeVisible()
     // O "R$" do número grande é menor: o valor fica em dois pedaços de texto.
     expect(
       screen.getByText('A receber').closest('.home-figure'),
     ).toHaveTextContent('R$ 18.000,00')
+    expect(screen.getByText('R$ 6.000,00 recebidos')).toBeVisible()
     expect(screen.getByText('R$ 14.000,00 a vencer')).toBeVisible()
+  })
+
+  it('draws the installments per month with the finding in words', async () => {
+    const user = userEvent.setup()
+    renderHome(() => Promise.resolve(BUSY))
+
+    expect(
+      await screen.findByText(
+        'Em novembro vencem R$ 3.000,00, R$ 1.000,00 já pagos.',
+      ),
+    ).toBeVisible()
+    expect(
+      screen.getByText('R$ 4.000,00 vencidos esperam pagamento.'),
+    ).toBeVisible()
+    const columns = screen.getByRole('list', {
+      name: 'Parcelas por mês de vencimento',
+    })
+    expect(columns.children).toHaveLength(8)
+    expect(
+      screen.getByLabelText(
+        'outubro de 2026: pagas R$ 2.000,00, vencidas R$ 2.000,00',
+      ),
+    ).toBeInTheDocument()
+    // A tabela dá os mesmos valores sem depender de cor nem de mouse.
+    await user.click(screen.getByText('Ver os valores de cada mês'))
+    expect(
+      screen.getByRole('rowheader', { name: 'dezembro de 2026' }),
+    ).toBeVisible()
+  })
+
+  it('splits every stored document by situation', async () => {
+    renderHome(() => Promise.resolve(BUSY))
+
+    expect(await screen.findByText('documentos guardados')).toBeVisible()
+    expect(
+      screen.getByText(
+        '3 documentos pedem atenção: 2 pendentes e 1 incorreto.',
+      ),
+    ).toBeVisible()
+    expect(
+      screen.getByRole('img', {
+        name: /Recebidos em ordem: 100 \(83%\); Pendentes: 2/,
+      }),
+    ).toBeInTheDocument()
   })
 
   it('lists who needs attention and opens the folder', async () => {
@@ -112,7 +195,8 @@ describe('HomePage', () => {
       await screen.findByText('3 parcelas vencidas desde 20/09'),
     ).toBeVisible()
     expect(screen.getByText('1 documento pendente')).toBeVisible()
-    expect(screen.getByText('R$ 3.000,00')).toBeVisible()
+    const attention = screen.getByRole('region', { name: 'Pedem atenção' })
+    expect(within(attention).getByText('R$ 3.000,00')).toBeVisible()
     await user.click(screen.getByRole('button', { name: /Antônio Ribeiro/ }))
 
     expect(onOpenClient).toHaveBeenCalledWith('c1', 'Antônio Ribeiro')
@@ -134,6 +218,8 @@ describe('HomePage', () => {
 
     expect(await screen.findByText('Nada pedindo atenção agora.')).toBeVisible()
     expect(screen.getByText('tudo em dia')).toBeVisible()
+    expect(screen.getByText('Nenhuma parcela neste período.')).toBeVisible()
+    expect(screen.getByText('Nenhum documento guardado ainda.')).toBeVisible()
     expect(
       screen.getByText('Nenhuma parcela em aberto vence nos próximos 30 dias.'),
     ).toBeVisible()
