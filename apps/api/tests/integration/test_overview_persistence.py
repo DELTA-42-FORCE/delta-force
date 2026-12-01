@@ -285,6 +285,7 @@ async def test_attention_ordering_and_exclusion_of_clients_without_issues(
     first = items[0]
     assert first.overdue_installments == 3
     assert first.oldest_overdue_due_date == date(2026, 11, 20)
+    assert first.overdue_amount_cents == 3_000
     assert items[3].incorrect_documents == 1
     assert items[3].oldest_overdue_due_date is None
     assert items[4].pending_documents == 2

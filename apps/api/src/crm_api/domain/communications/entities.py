@@ -58,10 +58,14 @@ class RecipientCandidate:
     display_name: str
     document_status: DocumentStatus
     matching_documents: int
+    # Só diz se há e-mail cadastrado; o endereço continua fora da lista.
+    has_email: bool = True
 
     def __post_init__(self) -> None:
         if not isinstance(self.client_id, UUID):
             raise ValueError("recipient candidate client_id must be a UUID")
+        if not isinstance(self.has_email, bool):
+            raise ValueError("recipient candidate has_email must be a boolean")
         if not isinstance(self.display_name, str) or not self.display_name.strip():
             raise ValueError("recipient candidate display_name must not be blank")
         if not isinstance(self.document_status, DocumentStatus):

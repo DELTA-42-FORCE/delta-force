@@ -36,6 +36,7 @@ class RecipientCandidateResponse(BaseModel):
     display_name: str
     document_status: DocumentStatus
     matching_documents: int = Field(ge=1)
+    has_email: bool
 
 
 class RecipientCandidateCursorResponse(BaseModel):

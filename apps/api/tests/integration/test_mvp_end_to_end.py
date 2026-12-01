@@ -281,6 +281,7 @@ async def test_owner_walks_the_core_mvp_flow(tmp_path: Path) -> None:
         "display_name": folder_name,
         "document_status": "pending",
         "matching_documents": 1,
+        "has_email": True,
     }
 
     # 10. Configura dados públicos do remetente; a credencial não é persistida.

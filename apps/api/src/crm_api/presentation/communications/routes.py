@@ -442,6 +442,7 @@ async def list_recipient_candidates(
                 display_name=item.display_name,
                 document_status=item.document_status,
                 matching_documents=item.matching_documents,
+                has_email=item.has_email,
             )
             for item in page.items
         ],

@@ -126,6 +126,7 @@ class SqlAlchemyCommunicationRepository:
             select(
                 ClientFolderModel.id,
                 ClientFolderModel.display_name,
+                ClientFolderModel.email.is_not(None).label("has_email"),
                 count.label("matching_documents"),
             )
             .join(
@@ -133,7 +134,11 @@ class SqlAlchemyCommunicationRepository:
                 DocumentModel.client_folder_id == ClientFolderModel.id,
             )
             .where(DocumentModel.status == document_status.value)
-            .group_by(ClientFolderModel.id, ClientFolderModel.display_name)
+            .group_by(
+                ClientFolderModel.id,
+                ClientFolderModel.display_name,
+                ClientFolderModel.email,
+            )
         )
         if before is not None:
             statement = statement.where(
@@ -155,6 +160,7 @@ class SqlAlchemyCommunicationRepository:
                 display_name=row.display_name,
                 document_status=document_status,
                 matching_documents=row.matching_documents,
+                has_email=bool(row.has_email),
             )
             for row in rows
         ]

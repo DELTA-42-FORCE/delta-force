@@ -56,6 +56,7 @@ def _overview() -> Overview:
                 oldest_overdue_due_date=date(2026, 11, 10),
                 pending_documents=1,
                 incorrect_documents=1,
+                overdue_amount_cents=150_000,
             ),
         ),
         upcoming_installments=(
@@ -143,6 +144,7 @@ def test_overview_returns_the_documented_shape(
                 "oldest_overdue_due_date": "2026-11-10",
                 "pending_documents": 1,
                 "incorrect_documents": 1,
+                "overdue_amount_cents": 150_000,
             }
         ],
         "upcoming_installments": [

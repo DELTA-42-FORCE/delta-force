@@ -100,6 +100,7 @@ class SqlAlchemyOverviewRepository:
                 ContractModel.client_folder_id.label("client_id"),
                 func.count(ContractInstallmentModel.id).label("overdue_count"),
                 func.min(ContractInstallmentModel.due_date).label("oldest_due"),
+                func.sum(ContractInstallmentModel.amount_cents).label("overdue_amount"),
             )
             .select_from(ContractInstallmentModel)
             .join(
@@ -134,6 +135,7 @@ class SqlAlchemyOverviewRepository:
                 overdue_sq.c.oldest_due,
                 pending_count,
                 incorrect_count,
+                func.coalesce(overdue_sq.c.overdue_amount, 0),
             )
             .select_from(ClientFolderModel)
             .outerjoin(overdue_sq, overdue_sq.c.client_id == ClientFolderModel.id)
@@ -159,6 +161,7 @@ class SqlAlchemyOverviewRepository:
                 oldest_overdue_due_date=row[3],
                 pending_documents=int(row[4]),
                 incorrect_documents=int(row[5]),
+                overdue_amount_cents=int(row[6]),
             )
             for row in rows
         ]

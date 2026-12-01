@@ -13,6 +13,7 @@ class AttentionClientResponse(BaseModel):
     oldest_overdue_due_date: date | None
     pending_documents: int
     incorrect_documents: int
+    overdue_amount_cents: int
 
 
 class UpcomingInstallmentResponse(BaseModel):

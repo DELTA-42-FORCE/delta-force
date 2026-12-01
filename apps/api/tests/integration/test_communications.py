@@ -219,6 +219,8 @@ async def test_recipient_candidates_are_grouped_by_client_and_status() -> None:
     assert candidates[0].client_id == pending_client_id
     assert candidates[0].matching_documents == 2
     assert not hasattr(candidates[0], "email")
+    # O e-mail digitado em dados livres não conta: só o campo próprio.
+    assert candidates[0].has_email is False
 
 
 async def test_recipient_candidates_paginate_beyond_one_hundred_and_audit() -> None:
