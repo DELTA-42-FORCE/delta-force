@@ -193,3 +193,27 @@ obrigatório antes de considerar uma FK efetiva. A transição também deve defi
 testar journal, timeout de lock, `synchronous=FULL`, timestamps UTC e a
 integridade após reabrir o arquivo; compilar DDL isoladamente não prova essas
 garantias.
+
+Toda transação SQLite abre com `BEGIN IMMEDIATE`. Quase toda requisição lê e
+depois grava auditoria; com `BEGIN` adiado, a leitura fixa um snapshot do WAL e
+a escrita falha na hora com `database is locked` se outra requisição gravar no
+meio, sem respeitar o `busy_timeout`. Com a escrita reservada no início, as
+transações concorrentes esperam pelo `busy_timeout`. Mantenha as transações
+curtas: uma transação longa faz as demais esperarem.
+
+## Tela Início (`GET /overview`)
+
+Uma chamada autenticada devolve os números do dia (clientes, documentos
+pendentes e incorretos, contratos ativos, parcelas vencidas e saldo a receber
+em centavos), os clientes que pedem atenção (até 8, com valor vencido), as
+parcelas não pagas dos próximos 30 dias (até 8) e as pastas atualizadas por
+último (até 5). As contagens são agregadas no banco, sem N+1, e as listas só
+trazem o nome de identificação. A consulta é auditada como listagem de pastas
+(`client_folder.viewed`), sem ação nova no catálogo. A regra de atraso é a
+mesma do domínio de contratos (parcela não paga com vencimento anterior a hoje,
+de contrato ativo); a interface não recalcula essa regra.
+
+Respostas 422 de validação devolvem apenas `type`, `loc` e `msg` de cada erro,
+sem o valor recebido, para que uma senha recusada nunca volte na resposta. O
+CORS expõe `Content-Disposition` para que o navegador e o app Windows leiam o
+nome sugerido dos arquivos baixados.

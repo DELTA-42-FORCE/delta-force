@@ -54,6 +54,16 @@ de iniciar uma tarefa.
   limpo e HD USB de teste não foi executado. O ambiente disponível não apresenta
   mídia removível. Use dados sintéticos e mídia de teste.
 
+## Interface e Início (branch local `feature/app-redondo`)
+
+Em 30/11/2026 a interface foi reorganizada em Início (`GET /overview`),
+Clientes e Pasta do Cliente com abas (Resumo, Dados, Documentos, Parcelas), com
+o sistema visual "Fichário" em `apps/web/src/App.css`. Também foram corrigidos o
+`database is locked` do SQLite, o eco da senha em respostas 422 e o
+`Content-Disposition` invisível ao navegador. Evidências e pontos que dependem
+do proprietário: `docs/testes/2026-11-30-app-redondo.md`. A branch ainda não foi
+publicada nem passou pelo CI (inclusive o job Windows).
+
 ## Próxima sequência
 
 1. Revisar `docs/OPERACAO_LOCAL_WINDOWS.md` e resolver as decisões operacionais
