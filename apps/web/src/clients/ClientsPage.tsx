@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 
-import type { DownloadedFile } from '../lib/apiClient'
-import { saveDownloadedFile } from '../lib/download'
-import { describeProfileExportFailure } from './clientMessages'
+import { formatLocalDate } from '../lib/format'
+import { Icon } from '../ui/Icon'
 import { ClientFolderForm } from './ClientFolderForm'
 import type { ClientCursor, ClientFolder, ClientFolderPage } from './clientsApi'
 
@@ -16,29 +15,17 @@ interface ClientsPageProps {
     email: string | null
     profile_data: Record<string, string>
   }) => Promise<ClientFolder>
-  updateFolder: (
-    id: string,
-    input: {
-      display_name: string
-      email: string | null
-      profile_data: Record<string, string>
-    },
-  ) => Promise<ClientFolder>
-  onOpenDocuments: (folder: ClientFolder) => void
-  onOpenContracts?: (folder: ClientFolder) => void
-  exportProfile: (folder: ClientFolder) => Promise<DownloadedFile>
+  onOpenFolder: (folder: ClientFolder) => void
+  startCreating?: boolean
+  onCreateClosed?: () => void
 }
-
-type View =
-  { mode: 'list' } | { mode: 'create' } | { mode: 'edit'; folder: ClientFolder }
 
 export function ClientsPage({
   loadPage,
   createFolder,
-  updateFolder,
-  onOpenDocuments,
-  onOpenContracts = () => undefined,
-  exportProfile,
+  onOpenFolder,
+  startCreating = false,
+  onCreateClosed = () => undefined,
 }: ClientsPageProps) {
   const [folders, setFolders] = useState<ClientFolder[]>([])
   const [nextCursor, setNextCursor] = useState<ClientCursor | null>(null)
@@ -49,10 +36,7 @@ export function ClientsPage({
   const [searchInput, setSearchInput] = useState('')
   const [activeQuery, setActiveQuery] = useState<string | null>(null)
   const [loadSequence, setLoadSequence] = useState(0)
-  const [view, setView] = useState<View>({ mode: 'list' })
-  const [exportingId, setExportingId] = useState<string | null>(null)
-  const [exportError, setExportError] = useState<string | null>(null)
-  const exportingRef = useRef(false)
+  const [creating, setCreating] = useState(startCreating)
   const initialRequestRef = useRef<{
     key: string
     request: Promise<ClientFolderPage>
@@ -101,8 +85,17 @@ export function ClientsPage({
 
   function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const query = searchInput.trim() === '' ? null : searchInput.trim()
+    if (query === activeQuery) return
     refresh()
-    setActiveQuery(searchInput.trim() === '' ? null : searchInput.trim())
+    setActiveQuery(query)
+  }
+
+  function clearSearch() {
+    setSearchInput('')
+    if (activeQuery === null) return
+    refresh()
+    setActiveQuery(null)
   }
 
   const loadMore = useCallback(async () => {
@@ -118,72 +111,45 @@ export function ClientsPage({
     }
   }, [activeQuery, loadPage, moreState, nextCursor])
 
+  function closeCreate() {
+    setCreating(false)
+    onCreateClosed()
+  }
+
   async function handleCreate(input: {
     display_name: string
     email: string | null
     profile_data: Record<string, string>
   }) {
-    await createFolder(input)
-    setView({ mode: 'list' })
-    refresh()
+    const created = await createFolder(input)
+    onCreateClosed()
+    // A pasta recém-criada abre direto: o próximo passo natural é anexar
+    // documentos ou completar os dados dela.
+    onOpenFolder(created)
   }
 
-  async function handleUpdate(
-    folderId: string,
-    input: {
-      display_name: string
-      email: string | null
-      profile_data: Record<string, string>
-    },
-  ) {
-    await updateFolder(folderId, input)
-    setView({ mode: 'list' })
-    refresh()
-  }
-
-  async function handleExportProfile(folder: ClientFolder) {
-    // A geração é uma operação global única: enquanto uma ficha estiver
-    // pendente, ignoramos novas solicitações (duplo clique ou outra linha) para
-    // evitar downloads/auditorias duplicados e conclusões fora de ordem.
-    if (exportingRef.current) return
-    exportingRef.current = true
-    setExportError(null)
-    setExportingId(folder.id)
-    try {
-      saveDownloadedFile(
-        await exportProfile(folder),
-        `ficha-cadastral-${folder.display_name}.pdf`,
-      )
-    } catch (error) {
-      setExportError(describeProfileExportFailure(error))
-    } finally {
-      exportingRef.current = false
-      setExportingId(null)
-    }
-  }
-
-  if (view.mode === 'create') {
+  if (creating) {
     return (
       <section className="clients-page" aria-labelledby="clients-title">
-        <h1 id="clients-title">Novo cliente</h1>
+        <nav className="breadcrumb" aria-label="Você está em">
+          <button type="button" onClick={closeCreate}>
+            Clientes
+          </button>
+          <span aria-hidden="true">/</span>
+          <span>Novo cliente</span>
+        </nav>
+        <header className="page-head">
+          <div>
+            <h1 id="clients-title">Novo cliente</h1>
+            <p>
+              Ao criar, a pasta do cliente abre para você anexar documentos.
+            </p>
+          </div>
+        </header>
         <ClientFolderForm
           mode="create"
           onSubmit={handleCreate}
-          onCancel={() => setView({ mode: 'list' })}
-        />
-      </section>
-    )
-  }
-
-  if (view.mode === 'edit') {
-    return (
-      <section className="clients-page" aria-labelledby="clients-title">
-        <h1 id="clients-title">Editar cliente</h1>
-        <ClientFolderForm
-          mode="edit"
-          initialFolder={view.folder}
-          onSubmit={(input) => handleUpdate(view.folder.id, input)}
-          onCancel={() => setView({ mode: 'list' })}
+          onCancel={closeCreate}
         />
       </section>
     )
@@ -191,41 +157,52 @@ export function ClientsPage({
 
   return (
     <section className="clients-page" aria-labelledby="clients-title">
-      <div className="clients-page__heading">
+      <header className="page-head">
         <div>
-          <p className="eyebrow">Diretório</p>
           <h1 id="clients-title">Clientes</h1>
-          <p>Cadastre, busque e edite as pastas de clientes.</p>
+          <p>Cada cliente tem uma pasta com dados, documentos e parcelas.</p>
         </div>
-        <button
-          className="primary-button compact-button"
-          type="button"
-          onClick={() => setView({ mode: 'create' })}
-        >
-          Novo cliente
-        </button>
-      </div>
+        <div className="page-head__actions">
+          <button
+            className="primary-button"
+            type="button"
+            onClick={() => setCreating(true)}
+          >
+            <Icon name="plus" size={16} />
+            Novo cliente
+          </button>
+        </div>
+      </header>
 
       <form
         className="clients-page__search"
+        role="search"
         onSubmit={handleSearchSubmit}
         noValidate
       >
-        <label htmlFor="client-search" className="sr-only">
-          Buscar cliente
-        </label>
-        <input
-          id="client-search"
-          value={searchInput}
-          onChange={(event) => setSearchInput(event.target.value)}
-          placeholder="Buscar por nome"
-        />
+        <div className="search-box">
+          <label htmlFor="client-search" className="sr-only">
+            Buscar cliente
+          </label>
+          <Icon name="search" size={17} />
+          <input
+            id="client-search"
+            type="search"
+            value={searchInput}
+            onChange={(event) => setSearchInput(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') clearSearch()
+            }}
+            placeholder="Buscar por nome"
+            autoComplete="off"
+          />
+        </div>
         <button className="secondary-button" type="submit">
           Buscar
         </button>
       </form>
 
-      <div className="activity-card" aria-live="polite">
+      <div className="clients-table" aria-live="polite">
         {state === 'loading' && (
           <div className="activity-state" aria-busy="true">
             <span className="loader" aria-hidden="true" />
@@ -249,50 +226,71 @@ export function ClientsPage({
         {state === 'ready' && folders.length === 0 && (
           <div className="activity-state">
             <span className="activity-state__icon" aria-hidden="true">
-              ✓
+              <Icon name="folder" size={18} />
             </span>
-            <p>Nenhum cliente cadastrado ainda.</p>
+            {activeQuery === null ? (
+              <>
+                <p>
+                  <strong>Nenhum cliente cadastrado ainda.</strong>
+                </p>
+                <p>Crie a primeira pasta; só o nome é obrigatório.</p>
+                <button
+                  className="primary-button compact-button"
+                  type="button"
+                  onClick={() => setCreating(true)}
+                >
+                  Novo cliente
+                </button>
+              </>
+            ) : (
+              <>
+                <p>Nenhum cliente encontrado para “{activeQuery}”.</p>
+                <button
+                  className="secondary-button compact-button"
+                  type="button"
+                  onClick={clearSearch}
+                >
+                  Limpar busca
+                </button>
+              </>
+            )}
           </div>
         )}
 
         {state === 'ready' && folders.length > 0 && (
           <>
-            {exportError !== null && <p role="alert">{exportError}</p>}
+            <div className="clients-table__head" aria-hidden="true">
+              <span>Nome</span>
+              <span>E-mail</span>
+              <span>Atualizada em</span>
+              <span />
+            </div>
             <ul className="clients-list">
               {folders.map((folder) => (
-                <li className="clients-list__item" key={folder.id}>
-                  <span>{folder.display_name}</span>
-                  <span className="clients-list__actions">
-                    <button
-                      className="text-button"
-                      type="button"
-                      onClick={() => onOpenContracts(folder)}
+                <li key={folder.id}>
+                  <button
+                    className="clients-list__item"
+                    type="button"
+                    onClick={() => onOpenFolder(folder)}
+                  >
+                    <span className="clients-list__name">
+                      <Icon name="folder" size={17} />
+                      <span>{folder.display_name}</span>
+                    </span>
+                    <span
+                      className={`clients-list__email${folder.email === null ? ' clients-list__email--empty' : ''}`}
                     >
-                      Contratos
-                    </button>
-                    <button
-                      className="text-button"
-                      type="button"
-                      onClick={() => onOpenDocuments(folder)}
-                    >
-                      Documentos
-                    </button>
-                    <button
-                      className="text-button"
-                      type="button"
-                      disabled={exportingId !== null}
-                      onClick={() => void handleExportProfile(folder)}
-                    >
-                      {exportingId === folder.id ? 'Gerando…' : 'Ficha PDF'}
-                    </button>
-                    <button
-                      className="text-button"
-                      type="button"
-                      onClick={() => setView({ mode: 'edit', folder })}
-                    >
-                      Editar
-                    </button>
-                  </span>
+                      {folder.email ?? 'sem e-mail'}
+                    </span>
+                    <span className="clients-list__date">
+                      {formatLocalDate(folder.updated_at)}
+                    </span>
+                    <Icon
+                      name="chevron"
+                      size={16}
+                      className="clients-list__go"
+                    />
+                  </button>
                 </li>
               ))}
             </ul>

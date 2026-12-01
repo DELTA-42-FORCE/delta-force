@@ -1,26 +1,5 @@
+import { AUDIT_ACTION_LABELS } from './auditApi'
 import type { AuditEvent } from './auditApi'
-
-const ACTION_LABELS: Readonly<Record<string, string>> = {
-  'backup.created': 'Backup criado',
-  'backup.restore_reviewed': 'Backup revisado para restauração',
-  'backup.restore_authorized': 'Restauração autorizada',
-  'backup.restore_applied': 'Backup restaurado',
-  'backup.reminder_updated': 'Lembrete de backup atualizado',
-  'auth.owner_setup': 'Conta do proprietário criada',
-  'auth.login': 'Entrada realizada',
-  'auth.owner_profile_view': 'Perfil consultado',
-  'auth.logout': 'Saída realizada',
-  'auth.access_denied': 'Acesso negado',
-  'audit.log_view': 'Atividades consultadas',
-  'contract.created': 'Contrato cadastrado',
-  'contract.viewed': 'Contratos consultados',
-  'contract.installment_paid': 'Pagamento de parcela registrado',
-  'contract.cancelled': 'Contrato cancelado',
-  'email_dispatch.batch_started': 'Envio em lote iniciado',
-  'email_dispatch.batch_completed': 'Envio em lote concluído',
-  'email_dispatch.batch_failed': 'Envio em lote interrompido',
-  'email_dispatch.history_viewed': 'Histórico de envios consultado',
-}
 
 const RESULT_LABELS: Readonly<Record<string, string>> = {
   success: 'Concluída',
@@ -55,7 +34,7 @@ export function AuditEventList({ events }: { events: AuditEvent[] }) {
           <span className="activity-list__marker" aria-hidden="true" />
           <div>
             <strong>
-              {ACTION_LABELS[event.action] ?? 'Atividade registrada'}
+              {AUDIT_ACTION_LABELS[event.action] ?? 'Atividade registrada'}
             </strong>
             <time dateTime={event.occurred_at}>
               {formatOccurredAt(event.occurred_at)}

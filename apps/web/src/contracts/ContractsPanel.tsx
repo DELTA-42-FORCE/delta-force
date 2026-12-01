@@ -17,7 +17,9 @@ interface ContractsPanelProps {
     paidOn: string,
   ) => Promise<ClientContract>
   cancelContract: (contract: ClientContract) => Promise<ClientContract>
-  onBack: () => void
+  onBack?: () => void
+  /** Dentro da pasta do cliente: sem cabeçalho próprio nem "Voltar". */
+  embedded?: boolean
 }
 
 const money = new Intl.NumberFormat('pt-BR', {
@@ -54,6 +56,7 @@ export function ContractsPanel({
   recordPayment,
   cancelContract,
   onBack,
+  embedded = false,
 }: ContractsPanelProps) {
   const [contracts, setContracts] = useState<ClientContract[]>([])
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -175,21 +178,36 @@ export function ContractsPanel({
   }
 
   return (
-    <section className="contracts-panel" aria-labelledby="contracts-title">
-      <div className="clients-page__heading">
-        <div>
-          <p className="eyebrow">Contratos</p>
-          <h1 id="contracts-title">{folder.display_name}</h1>
-          <p>Sinal fixo de R$ 2.000,00 e saldo dividido em parcelas mensais.</p>
+    <section
+      className="contracts-panel"
+      aria-labelledby={embedded ? undefined : 'contracts-title'}
+      aria-label={embedded ? `Parcelas de ${folder.display_name}` : undefined}
+    >
+      {!embedded && (
+        <div className="clients-page__heading">
+          <div>
+            <h1 id="contracts-title">{folder.display_name}</h1>
+            <p>
+              Sinal fixo de R$ 2.000,00 e saldo dividido em parcelas mensais.
+            </p>
+          </div>
+          {onBack !== undefined && (
+            <button
+              className="secondary-button compact-button"
+              type="button"
+              onClick={onBack}
+            >
+              Voltar
+            </button>
+          )}
         </div>
-        <button
-          className="secondary-button compact-button"
-          type="button"
-          onClick={onBack}
-        >
-          Voltar
-        </button>
-      </div>
+      )}
+      {embedded && (
+        <p className="contracts-panel__rule">
+          Todo contrato tem sinal fixo de R$ 2.000,00; o saldo é dividido em
+          parcelas mensais iguais a partir do mês seguinte ao sinal.
+        </p>
+      )}
 
       <form
         className="contract-form"
@@ -273,11 +291,13 @@ export function ContractsPanel({
           {contracts.map((contract) => (
             <article className="contract-card" key={contract.id}>
               <header>
-                <div>
+                <div className="contract-card__total">
                   <strong>{formatMoney(contract.total_amount_cents)}</strong>
                   <small>
-                    Sinal {formatMoney(contract.deposit_amount_cents)} · saldo{' '}
-                    {formatMoney(contract.balance_amount_cents)}
+                    Sinal de {formatMoney(contract.deposit_amount_cents)} pago
+                    em {formatDate(contract.signal_paid_on)} · saldo de{' '}
+                    {formatMoney(contract.balance_amount_cents)} em{' '}
+                    {contract.installment_count}x
                   </small>
                 </div>
                 <span
@@ -290,18 +310,25 @@ export function ContractsPanel({
                     : STATUS_LABELS[contract.status]}
                 </span>
               </header>
-              <p className="contract-signal">
-                Sinal pago em {formatDate(contract.signal_paid_on)}
-              </p>
-              <div className="contract-installments">
+              <div className="contract-installments" role="list">
+                <div className="contract-installment contract-installment--head">
+                  <span>Parcela</span>
+                  <span>Vencimento</span>
+                  <span>Valor</span>
+                  <span>Pagamento</span>
+                </div>
                 {contract.installments.map((installment) => (
-                  <div className="contract-installment" key={installment.id}>
-                    <span>
-                      <strong>Parcela {installment.number}</strong>
-                      <small>
-                        {formatMoney(installment.amount_cents)} · vence{' '}
-                        {formatDate(installment.due_date)}
-                      </small>
+                  <div
+                    className={`contract-installment${installment.paid_on !== null ? ' contract-installment--paid' : ''}`}
+                    role="listitem"
+                    key={installment.id}
+                  >
+                    <span className="contract-installment__number">
+                      {installment.number} de {contract.installment_count}
+                    </span>
+                    <span>{formatDate(installment.due_date)}</span>
+                    <span className="contract-installment__amount">
+                      {formatMoney(installment.amount_cents)}
                     </span>
                     {installment.paid_on !== null ? (
                       <span className="payment-recorded">
@@ -311,7 +338,7 @@ export function ContractsPanel({
                       <span className="payment-action">
                         <label>
                           <span className="sr-only">
-                            Pagamento da parcela {installment.number}
+                            Data do pagamento da parcela {installment.number}
                           </span>
                           <input
                             aria-label={`Pagamento da parcela ${installment.number}`}
@@ -341,7 +368,7 @@ export function ContractsPanel({
                         </button>
                       </span>
                     ) : (
-                      <span className="payment-pending">Não pago</span>
+                      <span className="payment-pending">Não paga</span>
                     )}
                   </div>
                 ))}

@@ -158,12 +158,12 @@ export function LegacyImportPanel({
     <section className="import-panel" aria-labelledby="import-title">
       <header className="section-heading">
         <div>
-          <p className="eyebrow">Documentos</p>
-          <h1 id="import-title">Importar acervo legado</h1>
+          <h1 id="import-title">Importar arquivos antigos</h1>
           <p>
-            Aponte a pasta com as pastas de clientes já existentes neste
-            computador. A prévia não escreve nada e a importação apenas copia os
-            arquivos elegíveis — a pasta de origem nunca é alterada nem apagada.
+            Escolha a pasta onde ficam as pastas dos clientes neste computador.
+            Primeiro você vê uma prévia, que não grava nada; ao confirmar, o
+            Delta Force só copia os PDFs e JPEGs. A pasta de origem nunca é
+            alterada nem apagada.
           </p>
         </div>
         <button
@@ -188,7 +188,7 @@ export function LegacyImportPanel({
             type="text"
             value={sourcePath}
             onChange={(event) => handlePathChange(event.target.value)}
-            placeholder="Ex.: C:\\Clientes"
+            placeholder={'Ex.: C:\\Clientes'}
             autoComplete="off"
             spellCheck={false}
             // Trava o campo enquanto uma prévia ou importação está em curso: a

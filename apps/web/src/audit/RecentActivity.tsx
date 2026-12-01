@@ -43,10 +43,7 @@ export function RecentActivity({ loadEvents, onViewAll }: RecentActivityProps) {
   return (
     <section className="activity-section" aria-labelledby="activity-title">
       <div className="section-heading">
-        <div>
-          <p className="eyebrow">Segurança e controle</p>
-          <h2 id="activity-title">Atividade recente</h2>
-        </div>
+        <h2 id="activity-title">Atividade recente</h2>
         <button className="text-button" type="button" onClick={onViewAll}>
           Ver histórico completo
         </button>

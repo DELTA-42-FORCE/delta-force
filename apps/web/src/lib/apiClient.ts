@@ -8,10 +8,13 @@ const DEVELOPMENT_API_BASE_URL: string =
 
 export class ApiError extends Error {
   readonly status: number
+  /** Campos recusados pela validação (último trecho de `loc` do FastAPI). */
+  readonly fields: readonly string[]
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, fields: readonly string[] = []) {
     super(message)
     this.status = status
+    this.fields = fields
   }
 }
 
@@ -20,21 +23,36 @@ export interface DownloadedFile {
   filename: string | null
 }
 
-async function readErrorDetail(response: Response): Promise<string> {
+async function readErrorDetail(
+  response: Response,
+): Promise<{ message: string; fields: string[] }> {
   try {
     const body: unknown = await response.json()
-    if (
-      typeof body === 'object' &&
-      body !== null &&
-      'detail' in body &&
-      typeof (body as { detail: unknown }).detail === 'string'
-    ) {
-      return (body as { detail: string }).detail
+    if (typeof body === 'object' && body !== null && 'detail' in body) {
+      const detail = (body as { detail: unknown }).detail
+      if (typeof detail === 'string') return { message: detail, fields: [] }
+      if (Array.isArray(detail)) {
+        const fields = detail
+          .map((item: unknown) =>
+            typeof item === 'object' &&
+            item !== null &&
+            Array.isArray((item as { loc?: unknown }).loc)
+              ? (item as { loc: unknown[] }).loc.at(-1)
+              : undefined,
+          )
+          .filter((field): field is string => typeof field === 'string')
+        return { message: response.statusText, fields }
+      }
     }
   } catch {
     // Uma resposta sem JSON usa a mensagem HTTP genérica.
   }
-  return response.statusText
+  return { message: response.statusText, fields: [] }
+}
+
+async function apiError(response: Response): Promise<ApiError> {
+  const { message, fields } = await readErrorDetail(response)
+  return new ApiError(response.status, message, fields)
 }
 
 async function resolveTarget(token?: string): Promise<{
@@ -72,7 +90,7 @@ export async function apiFetch<T>(
   })
 
   if (!response.ok) {
-    throw new ApiError(response.status, await readErrorDetail(response))
+    throw await apiError(response)
   }
   if (response.status === 204) {
     return undefined as T
@@ -101,7 +119,7 @@ export async function apiUpload<T>(
   })
 
   if (!response.ok) {
-    throw new ApiError(response.status, await readErrorDetail(response))
+    throw await apiError(response)
   }
   return (await response.json()) as T
 }
@@ -114,7 +132,7 @@ export async function apiDownload(
   const response = await fetch(`${baseUrl}${path}`, { method: 'GET', headers })
 
   if (!response.ok) {
-    throw new ApiError(response.status, await readErrorDetail(response))
+    throw await apiError(response)
   }
   return {
     blob: await response.blob(),

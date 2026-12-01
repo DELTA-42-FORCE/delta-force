@@ -3,6 +3,16 @@ import { useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../lib/apiClient'
 import type { ClientFolder } from './clientsApi'
 
+// Rótulos frequentes, só como atalho: nenhum é obrigatório e qualquer outro
+// nome de campo continua aceito (pasta digital flexível).
+const SUGGESTED_FIELDS = [
+  'Telefone',
+  'CPF',
+  'Data de nascimento',
+  'Endereço',
+  'Observação',
+]
+
 interface ProfileEntry {
   key: string
   value: string
@@ -10,6 +20,7 @@ interface ProfileEntry {
 
 interface ClientFolderFormProps {
   mode: 'create' | 'edit'
+  embedded?: boolean
   initialFolder?: ClientFolder
   onSubmit: (input: {
     display_name: string
@@ -28,6 +39,7 @@ function toProfileEntries(
 
 export function ClientFolderForm({
   mode,
+  embedded = false,
   initialFolder,
   onSubmit,
   onCancel,
@@ -42,7 +54,10 @@ export function ClientFolderForm({
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [emailError, setEmailError] = useState<string | null>(null)
+  const [nameError, setNameError] = useState<string | null>(null)
   const emailInputRef = useRef<HTMLInputElement>(null)
+  const nameInputRef = useRef<HTMLInputElement>(null)
+  const lastValueRef = useRef<HTMLInputElement | null>(null)
 
   function updateEntry(index: number, field: 'key' | 'value', value: string) {
     setEntries((current) =>
@@ -58,14 +73,29 @@ export function ClientFolderForm({
     )
   }
 
-  function addEntry() {
-    setEntries((current) => [...current, { key: '', value: '' }])
+  function addEntry(key = '') {
+    setEntries((current) => [...current, { key, value: '' }])
+    // Leva o cursor direto ao valor do campo recém-criado.
+    window.setTimeout(() => lastValueRef.current?.focus(), 0)
   }
+
+  const usedKeys = new Set(
+    entries.map((entry) => entry.key.trim().toLocaleLowerCase('pt-BR')),
+  )
+  const suggestions = SUGGESTED_FIELDS.filter(
+    (field) => !usedKeys.has(field.toLocaleLowerCase('pt-BR')),
+  )
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError(null)
     setEmailError(null)
+    setNameError(null)
+    if (displayName.trim() === '') {
+      setNameError('Informe um nome para identificar a pasta.')
+      nameInputRef.current?.focus()
+      return
+    }
     if (email.trim() && emailInputRef.current?.validity.typeMismatch) {
       setEmailError(
         'Informe um endereço de e-mail válido ou deixe o campo vazio.',
@@ -97,17 +127,38 @@ export function ClientFolderForm({
   }
 
   return (
-    <form className="client-folder-form" onSubmit={handleSubmit} noValidate>
+    <form
+      className={`client-folder-form${embedded ? ' client-folder-form--embedded' : ''}`}
+      onSubmit={handleSubmit}
+      noValidate
+    >
       <div className="field">
         <label htmlFor="client-display-name">Nome do cliente</label>
         <input
+          ref={nameInputRef}
           id="client-display-name"
           required
           minLength={1}
           value={displayName}
-          onChange={(event) => setDisplayName(event.target.value)}
-          placeholder="Nome de identificação"
+          onChange={(event) => {
+            setDisplayName(event.target.value)
+            if (nameError !== null) setNameError(null)
+          }}
+          placeholder="Como você identifica este cliente"
+          aria-invalid={nameError !== null}
+          aria-describedby={
+            nameError !== null ? 'client-name-error' : 'client-name-help'
+          }
         />
+        {nameError !== null ? (
+          <p id="client-name-error" className="feedback feedback--error">
+            {nameError}
+          </p>
+        ) : (
+          <small id="client-name-help">
+            Só o nome é obrigatório. O resto pode ser preenchido depois.
+          </small>
+        )}
       </div>
 
       <div className="field">
@@ -123,7 +174,7 @@ export function ClientFolderForm({
             setEmail(event.target.value)
             if (emailError !== null) setEmailError(null)
           }}
-          placeholder="cliente@exemplo.com"
+          placeholder="nome@provedor.com.br"
           autoComplete="email"
           aria-invalid={emailError !== null}
           aria-describedby={
@@ -139,11 +190,25 @@ export function ClientFolderForm({
 
       <div className="client-folder-form__profile">
         <div className="client-folder-form__profile-heading">
-          <span>Dados adicionais (opcional)</span>
-          <button className="text-button" type="button" onClick={addEntry}>
+          <span>Outros dados (opcional)</span>
+          <button
+            className="text-button"
+            type="button"
+            onClick={() => addEntry()}
+          >
             + Adicionar campo
           </button>
         </div>
+        {suggestions.length > 0 && (
+          <div className="chip-row" aria-label="Atalhos de campos">
+            <span>Atalhos:</span>
+            {suggestions.map((field) => (
+              <button key={field} type="button" onClick={() => addEntry(field)}>
+                {field}
+              </button>
+            ))}
+          </div>
+        )}
         {entries.map((entry, index) => (
           <div className="client-folder-form__profile-row" key={index}>
             <input
@@ -152,15 +217,16 @@ export function ClientFolderForm({
               onChange={(event) =>
                 updateEntry(index, 'key', event.target.value)
               }
-              placeholder="Ex.: telefone"
+              placeholder="Nome do campo"
             />
             <input
               aria-label="Valor do campo"
+              ref={index === entries.length - 1 ? lastValueRef : undefined}
               value={entry.value}
               onChange={(event) =>
                 updateEntry(index, 'value', event.target.value)
               }
-              placeholder="Ex.: (92) 0000-0000"
+              placeholder="Valor"
             />
             <button
               className="text-button"

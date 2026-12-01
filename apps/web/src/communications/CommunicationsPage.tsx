@@ -39,13 +39,32 @@ interface CommunicationsPageProps {
     confirm_repeat: boolean
   }) => Promise<EmailDispatch[]>
   loadDispatches: () => Promise<EmailDispatch[]>
-  onBack: () => void
+  /** Mantido por compatibilidade: a navegação lateral já leva de volta. */
+  onBack?: () => void
 }
 
 type EditorState =
   | { mode: 'closed' }
   | { mode: 'create' }
   | { mode: 'edit'; template: MessageTemplate }
+
+// Atalhos de preenchimento: só servidor, porta e segurança. O e-mail continua
+// sendo o que o proprietário escolher; nada aqui é obrigatório.
+const SENDER_PRESETS: ReadonlyArray<{
+  label: string
+  host: string
+  port: number
+  security: EmailSenderSettings['security']
+}> = [
+  { label: 'Gmail', host: 'smtp.gmail.com', port: 587, security: 'starttls' },
+  {
+    label: 'Outlook / Hotmail',
+    host: 'smtp-mail.outlook.com',
+    port: 587,
+    security: 'starttls',
+  },
+  { label: 'Yahoo', host: 'smtp.mail.yahoo.com', port: 465, security: 'tls' },
+]
 
 const DATE_FORMATTER = new Intl.DateTimeFormat('pt-BR', {
   day: '2-digit',
@@ -118,7 +137,6 @@ export function CommunicationsPage({
   saveSenderSettings,
   sendBatch,
   loadDispatches,
-  onBack,
 }: CommunicationsPageProps) {
   const [templates, setTemplates] = useState<MessageTemplate[]>([])
   const [templatesState, setTemplatesState] = useState<
@@ -555,21 +573,12 @@ export function CommunicationsPage({
       className="communications-page"
       aria-labelledby="communications-title"
     >
-      <button
-        className="text-button communications-page__back"
-        type="button"
-        onClick={onBack}
-      >
-        ← Voltar para visão geral
-      </button>
-
       <div className="communications-page__heading">
         <div>
-          <p className="eyebrow">Comunicações</p>
-          <h1 id="communications-title">Preparação de e-mails</h1>
+          <h1 id="communications-title">E-mails</h1>
           <p>
-            Mantenha textos reutilizáveis, selecione clientes por situação
-            documental e acompanhe cada envio.
+            Escreva modelos de mensagem, escolha os clientes pela situação dos
+            documentos e envie de um e-mail seu. Cada envio fica registrado.
           </p>
         </div>
         <span className="status-pill status-pill--waiting">
@@ -585,29 +594,29 @@ export function CommunicationsPage({
         aria-label="Etapas da comunicação"
       >
         <li className="communication-readiness__step communication-readiness__step--active">
-          <span>01</span>
+          <span>1</span>
           <div>
             <strong>Modelos</strong>
             <small>Disponível</small>
           </div>
         </li>
         <li className="communication-readiness__step communication-readiness__step--active">
-          <span>02</span>
+          <span>2</span>
           <div>
-            <strong>Triagem documental</strong>
+            <strong>Escolha dos clientes</strong>
             <small>Disponível</small>
           </div>
         </li>
         <li
           className={`communication-readiness__step${senderState === 'ready' ? ' communication-readiness__step--active' : ''}`}
         >
-          <span>03</span>
+          <span>3</span>
           <div>
-            <strong>Envio e histórico</strong>
+            <strong>Envio</strong>
             <small>
               {senderState === 'ready'
                 ? 'Disponível'
-                : 'Configuração necessária'}
+                : 'Falta configurar o e-mail de envio'}
             </small>
           </div>
         </li>
@@ -622,124 +631,162 @@ export function CommunicationsPage({
         >
           <div className="communication-card__heading">
             <div>
-              <p className="eyebrow">Remetente</p>
-              <h2 id="sender-settings-title">Configuração SMTP</h2>
-              <p>A senha não é salva; ela será pedida somente no envio.</p>
+              <h2 id="sender-settings-title">E-mail de envio</h2>
+              <p>
+                Use o e-mail que quiser. A senha não fica salva: ela é pedida a
+                cada envio.
+              </p>
             </div>
           </div>
-          <div className="message-template-form__field">
-            <label htmlFor="sender-name">Nome do remetente</label>
-            <input
-              id="sender-name"
-              required
-              value={senderSettings.sender_name}
-              onChange={(event) =>
-                setSenderSettings((current) => ({
-                  ...current,
-                  sender_name: event.target.value,
-                }))
-              }
-            />
+          <div className="sender-presets" aria-label="Preencher servidor">
+            <span>Preencher servidor para:</span>
+            {SENDER_PRESETS.map((preset) => (
+              <button
+                key={preset.label}
+                type="button"
+                onClick={() =>
+                  setSenderSettings((current) => ({
+                    ...current,
+                    smtp_host: preset.host,
+                    smtp_port: preset.port,
+                    security: preset.security,
+                    username:
+                      current.username ?? (current.sender_email || null),
+                  }))
+                }
+              >
+                {preset.label}
+              </button>
+            ))}
           </div>
-          <div className="message-template-form__field">
-            <label htmlFor="sender-email">E-mail do remetente</label>
-            <input
-              id="sender-email"
-              type="email"
-              required
-              value={senderSettings.sender_email}
-              onChange={(event) =>
-                setSenderSettings((current) => ({
-                  ...current,
-                  sender_email: event.target.value,
-                }))
-              }
-            />
+          <p className="message-template-form__note">
+            Gmail, Outlook e Yahoo costumam exigir uma “senha de aplicativo”,
+            criada nas configurações de segurança da conta de e-mail. Para outro
+            provedor, peça a ele o servidor SMTP e a porta.
+          </p>
+          <div className="sender-grid">
+            <div className="message-template-form__field">
+              <label htmlFor="sender-name">
+                Nome que aparece para o cliente
+              </label>
+              <input
+                id="sender-name"
+                required
+                value={senderSettings.sender_name}
+                onChange={(event) =>
+                  setSenderSettings((current) => ({
+                    ...current,
+                    sender_name: event.target.value,
+                  }))
+                }
+              />
+            </div>
+            <div className="message-template-form__field">
+              <label htmlFor="sender-email">Endereço de e-mail</label>
+              <input
+                id="sender-email"
+                type="email"
+                required
+                value={senderSettings.sender_email}
+                onChange={(event) =>
+                  setSenderSettings((current) => ({
+                    ...current,
+                    sender_email: event.target.value,
+                  }))
+                }
+              />
+            </div>
+            <div className="message-template-form__field message-template-form__field--wide">
+              <label htmlFor="smtp-host">Servidor de envio (SMTP)</label>
+              <input
+                id="smtp-host"
+                required
+                placeholder="smtp.exemplo.com"
+                value={senderSettings.smtp_host}
+                onChange={(event) =>
+                  setSenderSettings((current) => ({
+                    ...current,
+                    smtp_host: event.target.value,
+                  }))
+                }
+              />
+            </div>
+            <div className="message-template-form__field">
+              <label htmlFor="smtp-port">Porta</label>
+              <input
+                id="smtp-port"
+                type="number"
+                min={1}
+                max={65535}
+                required
+                value={senderSettings.smtp_port}
+                onChange={(event) =>
+                  setSenderSettings((current) => ({
+                    ...current,
+                    smtp_port: Number(event.target.value),
+                  }))
+                }
+              />
+            </div>
+            <div className="message-template-form__field">
+              <label htmlFor="smtp-security">Segurança</label>
+              <select
+                id="smtp-security"
+                value={senderSettings.security}
+                onChange={(event) =>
+                  setSenderSettings((current) => ({
+                    ...current,
+                    security: event.target
+                      .value as EmailSenderSettings['security'],
+                  }))
+                }
+              >
+                <option value="starttls">STARTTLS (porta 587)</option>
+                <option value="tls">TLS direto (porta 465)</option>
+              </select>
+            </div>
+            <div className="message-template-form__field">
+              <label htmlFor="smtp-username">
+                Usuário (em geral, o próprio e-mail)
+              </label>
+              <input
+                id="smtp-username"
+                value={senderSettings.username ?? ''}
+                autoComplete="username"
+                onChange={(event) =>
+                  setSenderSettings((current) => ({
+                    ...current,
+                    username: event.target.value || null,
+                  }))
+                }
+              />
+            </div>
+            <div className="message-template-form__field">
+              <label htmlFor="smtp-max-recipients">
+                Máximo de destinatários por lote
+              </label>
+              <input
+                id="smtp-max-recipients"
+                type="number"
+                min={1}
+                max={100}
+                value={senderSettings.max_recipients}
+                onChange={(event) =>
+                  setSenderSettings((current) => ({
+                    ...current,
+                    max_recipients: Number(event.target.value),
+                  }))
+                }
+              />
+            </div>
           </div>
-          <div className="message-template-form__field">
-            <label htmlFor="smtp-host">Servidor SMTP</label>
-            <input
-              id="smtp-host"
-              required
-              placeholder="smtp.exemplo.com"
-              value={senderSettings.smtp_host}
-              onChange={(event) =>
-                setSenderSettings((current) => ({
-                  ...current,
-                  smtp_host: event.target.value,
-                }))
-              }
-            />
-          </div>
-          <div className="message-template-form__field">
-            <label htmlFor="smtp-port">Porta</label>
-            <input
-              id="smtp-port"
-              type="number"
-              min={1}
-              max={65535}
-              required
-              value={senderSettings.smtp_port}
-              onChange={(event) =>
-                setSenderSettings((current) => ({
-                  ...current,
-                  smtp_port: Number(event.target.value),
-                }))
-              }
-            />
-          </div>
-          <div className="message-template-form__field">
-            <label htmlFor="smtp-security">Segurança</label>
-            <select
-              id="smtp-security"
-              value={senderSettings.security}
-              onChange={(event) =>
-                setSenderSettings((current) => ({
-                  ...current,
-                  security: event.target
-                    .value as EmailSenderSettings['security'],
-                }))
-              }
-            >
-              <option value="starttls">STARTTLS</option>
-              <option value="tls">TLS direto</option>
-            </select>
-          </div>
-          <div className="message-template-form__field">
-            <label htmlFor="smtp-username">Usuário SMTP (opcional)</label>
-            <input
-              id="smtp-username"
-              value={senderSettings.username ?? ''}
-              autoComplete="username"
-              onChange={(event) =>
-                setSenderSettings((current) => ({
-                  ...current,
-                  username: event.target.value || null,
-                }))
-              }
-            />
-          </div>
-          <div className="message-template-form__field">
-            <label htmlFor="smtp-max-recipients">
-              Máximo de destinatários por lote
-            </label>
-            <input
-              id="smtp-max-recipients"
-              type="number"
-              min={1}
-              max={100}
-              value={senderSettings.max_recipients}
-              onChange={(event) =>
-                setSenderSettings((current) => ({
-                  ...current,
-                  max_recipients: Number(event.target.value),
-                }))
-              }
-            />
-          </div>
-          {senderError !== null && <p role="alert">{senderError}</p>}
+          {senderError !== null && (
+            <p className="feedback feedback--error" role="alert">
+              {senderError}
+            </p>
+          )}
           <button
-            className="primary-button compact-button"
+            className="primary-button compact-button communication-card__submit"
             type="submit"
             disabled={senderState === 'saving'}
           >
@@ -755,7 +802,6 @@ export function CommunicationsPage({
         >
           <div className="communication-card__heading">
             <div>
-              <p className="eyebrow">Disparo</p>
               <h2 id="batch-send-title">Enviar selecionados</h2>
               <p>O envio é individual e o resultado fica no histórico.</p>
             </div>
@@ -855,7 +901,6 @@ export function CommunicationsPage({
         >
           <div className="communication-card__heading">
             <div>
-              <p className="eyebrow">Biblioteca</p>
               <h2 id="templates-title">Modelos de e-mail</h2>
               <p>Textos salvos para preparar comunicações futuras.</p>
             </div>
@@ -1068,7 +1113,6 @@ export function CommunicationsPage({
         >
           <div className="communication-card__heading">
             <div>
-              <p className="eyebrow">Triagem</p>
               <h2 id="recipients-title">Clientes para revisar</h2>
               <p>Somente nome e quantidade de documentos são exibidos.</p>
             </div>
@@ -1158,14 +1202,10 @@ export function CommunicationsPage({
             </>
           )}
 
-          <div className="communication-lock-note">
-            <span aria-hidden="true">◇</span>
-            <p>
-              <strong>Privacidade preservada</strong>
-              Endereços de e-mail não aparecem nesta lista e nenhum disparo é
-              realizado sem a configuração segura do remetente.
-            </p>
-          </div>
+          <p className="communication-lock-note">
+            Os endereços de e-mail não aparecem nesta lista, e nada é enviado
+            sem o e-mail de envio configurado.
+          </p>
         </aside>
       </div>
 
@@ -1175,7 +1215,6 @@ export function CommunicationsPage({
       >
         <div className="communication-card__heading">
           <div>
-            <p className="eyebrow">Rastreabilidade</p>
             <h2 id="dispatch-history-title">Histórico de envios</h2>
           </div>
         </div>
@@ -1196,7 +1235,7 @@ export function CommunicationsPage({
             </button>
           </div>
         ) : dispatches.length === 0 ? (
-          <p>Nenhum envio registrado.</p>
+          <p className="communication-lock-note">Nenhum envio feito ainda.</p>
         ) : (
           <ul className="message-template-list">
             {dispatches.map((dispatch) => (

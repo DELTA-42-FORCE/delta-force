@@ -15,6 +15,9 @@ type SetupField = 'fullName' | 'email' | 'password' | 'confirmation'
 const VALIDATION_MESSAGE =
   'Revise os campos indicados. O nome deve ter entre 2 e 200 caracteres; use um e-mail válido e uma senha de 12 a 72 caracteres, com no máximo 72 bytes.'
 
+const EMAIL_REJECTED_MESSAGE =
+  'Este endereço de e-mail não foi aceito. Use um e-mail de verdade, como nome@provedor.com.br.'
+
 const EMPTY_INVALID_FIELDS: Record<SetupField, boolean> = {
   fullName: false,
   email: false,
@@ -53,7 +56,9 @@ export function SetupPage() {
 
     const hasInvalidField = Object.values(invalidFields).some(Boolean)
     const isValidationError =
-      error === VALIDATION_MESSAGE || error === 'As senhas precisam ser iguais.'
+      error === VALIDATION_MESSAGE ||
+      error === EMAIL_REJECTED_MESSAGE ||
+      error === 'As senhas precisam ser iguais.'
 
     if (hasInvalidField) {
       const onlyConfirmationIsInvalid =
@@ -61,9 +66,16 @@ export function SetupPage() {
         !invalidFields.fullName &&
         !invalidFields.email &&
         !invalidFields.password
+      const onlyEmailIsInvalid =
+        invalidFields.email &&
+        !invalidFields.fullName &&
+        !invalidFields.password &&
+        !invalidFields.confirmation
       const nextError = onlyConfirmationIsInvalid
         ? 'As senhas precisam ser iguais.'
-        : VALIDATION_MESSAGE
+        : onlyEmailIsInvalid && error === EMAIL_REJECTED_MESSAGE
+          ? EMAIL_REJECTED_MESSAGE
+          : VALIDATION_MESSAGE
 
       if (error !== nextError) {
         setError(nextError)
@@ -139,14 +151,25 @@ export function SetupPage() {
         submitError instanceof ApiError &&
         submitError.status === 422
       ) {
-        setInvalidFields({
-          fullName: true,
-          email: true,
-          password: true,
+        // A API diz quais campos recusou; sem essa informação, todos os
+        // campos validados no servidor ficam marcados.
+        const rejected = new Set(submitError.fields)
+        const known = ['full_name', 'email', 'password'].some((field) =>
+          rejected.has(field),
+        )
+        const nextInvalidFields = {
+          fullName: !known || rejected.has('full_name'),
+          email: !known || rejected.has('email'),
+          password: !known || rejected.has('password'),
           confirmation: false,
-        })
-        setError(VALIDATION_MESSAGE)
-        fullNameRef.current?.focus()
+        }
+        setInvalidFields(nextInvalidFields)
+        setError(
+          known && rejected.size === 1 && rejected.has('email')
+            ? EMAIL_REJECTED_MESSAGE
+            : VALIDATION_MESSAGE,
+        )
+        focusFirstInvalid(nextInvalidFields)
       } else {
         setError('Não foi possível concluir a configuração. Tente novamente.')
       }

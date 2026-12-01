@@ -33,7 +33,11 @@ interface ClientDocumentsPanelProps {
     document: ClientDocument,
     status: DocumentStatus | null,
   ) => Promise<ClientDocument>
-  onBack: () => void
+  onBack?: () => void
+  /** Dentro da pasta do cliente: sem cabeçalho próprio nem "Voltar". */
+  embedded?: boolean
+  /** Leva o foco ao seletor de arquivo assim que o painel abre. */
+  focusAttach?: boolean
 }
 
 export function ClientDocumentsPanel({
@@ -44,6 +48,8 @@ export function ClientDocumentsPanel({
   openDocument,
   updateStatus,
   onBack,
+  embedded = false,
+  focusAttach = false,
 }: ClientDocumentsPanelProps) {
   const [documents, setDocuments] = useState<ClientDocument[]>([])
   const [nextCursor, setNextCursor] = useState<DocumentCursor | null>(null)
@@ -202,91 +208,148 @@ export function ClientDocumentsPanel({
     }
   }
 
+  // Dentro da pasta, com documentos já listados, o formulário de anexo fica
+  // recolhido e abre pelo botão (ou pelo "Anexar documento" do cabeçalho).
+  const [formOpen, setFormOpen] = useState(focusAttach)
+  const showForm =
+    !embedded || formOpen || (state === 'ready' && documents.length === 0)
+
+  useEffect(() => {
+    if (focusAttach) {
+      setFormOpen(true)
+      fileInputRef.current?.focus()
+    }
+  }, [focusAttach])
+
+  useEffect(() => {
+    if (formOpen) fileInputRef.current?.focus()
+  }, [formOpen])
+
   return (
-    <section className="documents-panel" aria-labelledby="documents-title">
-      <div className="clients-page__heading">
-        <div>
-          <p className="eyebrow">Documentos</p>
-          <h1 id="documents-title">{folder.display_name}</h1>
-          <p>
-            Anexe PDFs e fotos JPEG desta pasta. Os arquivos ficam neste
-            computador, em área privada do CRM.
-          </p>
+    <section
+      className="documents-panel"
+      aria-labelledby={embedded ? undefined : 'documents-title'}
+      aria-label={embedded ? `Documentos de ${folder.display_name}` : undefined}
+    >
+      {!embedded && (
+        <div className="clients-page__heading">
+          <div>
+            <h1 id="documents-title">{folder.display_name}</h1>
+            <p>
+              Anexe PDFs e fotos JPEG desta pasta. Os arquivos ficam neste
+              computador, em área privada do CRM.
+            </p>
+          </div>
+          {onBack !== undefined && (
+            <button
+              className="secondary-button compact-button"
+              type="button"
+              onClick={onBack}
+            >
+              Voltar
+            </button>
+          )}
         </div>
-        <button
-          className="secondary-button compact-button"
-          type="button"
-          onClick={onBack}
-        >
-          Voltar
-        </button>
-      </div>
+      )}
 
-      <form
-        className="document-form"
-        onSubmit={(event) => void handleAttach(event)}
-      >
-        <div className="document-form__row">
-          <label htmlFor="document-file">Arquivo (PDF ou JPEG)</label>
-          <input
-            id="document-file"
-            ref={fileInputRef}
-            type="file"
-            accept=".pdf,.jpg,.jpeg,application/pdf,image/jpeg"
-          />
-        </div>
+      {attachNotice !== null && !showForm && (
+        <p className="feedback feedback--success" role="status">
+          {attachNotice}
+        </p>
+      )}
 
-        <div className="document-form__row">
-          <label htmlFor="document-title">Título (opcional)</label>
-          <input
-            id="document-title"
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            placeholder="Ex.: contrato assinado"
-          />
-        </div>
-
-        <div className="document-form__row">
-          <label htmlFor="document-category">Categoria (opcional)</label>
-          <input
-            id="document-category"
-            value={category}
-            onChange={(event) => setCategory(event.target.value)}
-            placeholder="Texto livre — não há lista fixa"
-          />
-        </div>
-
-        <div className="document-form__row">
-          <label htmlFor="document-notes">Observação (opcional)</label>
-          <textarea
-            id="document-notes"
-            value={notes}
-            rows={2}
-            onChange={(event) => setNotes(event.target.value)}
-          />
-        </div>
-
-        <div className="document-form__actions">
+      {!showForm && (
+        <div className="documents-panel__toolbar">
           <button
-            className="primary-button compact-button"
-            type="submit"
-            disabled={attachState === 'sending'}
+            className="secondary-button compact-button"
+            type="button"
+            onClick={() => setFormOpen(true)}
           >
-            {attachState === 'sending' ? 'Anexando…' : 'Anexar documento'}
+            Anexar documento
           </button>
+          <span>
+            PDF ou foto JPEG; o arquivo fica guardado neste computador.
+          </span>
         </div>
+      )}
 
-        {attachError !== null && (
-          <p className="feedback feedback--error" role="alert">
-            {attachError}
-          </p>
-        )}
-        {attachNotice !== null && (
-          <p className="feedback feedback--success" role="status">
-            {attachNotice}
-          </p>
-        )}
-      </form>
+      {showForm && (
+        <form
+          className="document-form"
+          onSubmit={(event) => void handleAttach(event)}
+        >
+          <div className="document-form__row">
+            <label htmlFor="document-file">Arquivo (PDF ou JPEG)</label>
+            <input
+              id="document-file"
+              ref={fileInputRef}
+              type="file"
+              accept=".pdf,.jpg,.jpeg,application/pdf,image/jpeg"
+            />
+          </div>
+
+          <div className="document-form__row">
+            <label htmlFor="document-title">Título (opcional)</label>
+            <input
+              id="document-title"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              placeholder="Ex.: contrato assinado"
+            />
+          </div>
+
+          <div className="document-form__row">
+            <label htmlFor="document-category">Categoria (opcional)</label>
+            <input
+              id="document-category"
+              value={category}
+              onChange={(event) => setCategory(event.target.value)}
+              placeholder="Texto livre — não há lista fixa"
+            />
+          </div>
+
+          <div className="document-form__row">
+            <label htmlFor="document-notes">Observação (opcional)</label>
+            <textarea
+              id="document-notes"
+              value={notes}
+              rows={2}
+              onChange={(event) => setNotes(event.target.value)}
+            />
+          </div>
+
+          <div className="document-form__actions">
+            {embedded && documents.length > 0 && (
+              <button
+                className="secondary-button compact-button"
+                type="button"
+                disabled={attachState === 'sending'}
+                onClick={() => setFormOpen(false)}
+              >
+                Fechar
+              </button>
+            )}
+            <button
+              className="primary-button compact-button"
+              type="submit"
+              disabled={attachState === 'sending'}
+            >
+              {attachState === 'sending' ? 'Anexando…' : 'Anexar documento'}
+            </button>
+          </div>
+
+          {attachError !== null && (
+            <p className="feedback feedback--error" role="alert">
+              {attachError}
+            </p>
+          )}
+          {attachNotice !== null && (
+            <p className="feedback feedback--success" role="status">
+              {attachNotice}
+            </p>
+          )}
+        </form>
+      )}
 
       <div className="activity-card" aria-live="polite">
         {state === 'loading' && (

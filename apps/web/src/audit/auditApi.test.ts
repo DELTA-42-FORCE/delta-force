@@ -26,7 +26,38 @@ describe('listRecentAuditEvents', () => {
         result: 'success',
       },
     ])
-    expect(authenticatedGet).toHaveBeenCalledWith('/audit/events?limit=5')
+    expect(authenticatedGet).toHaveBeenCalledWith('/audit/events?limit=40')
+  })
+
+  it('keeps only actions that changed something, up to five', async () => {
+    const event = (action: string, minute: number) => ({
+      occurred_at: `2026-08-22T18:${String(minute).padStart(2, '0')}:00Z`,
+      action,
+      result: 'success',
+    })
+    const authenticatedGet = vi.fn().mockResolvedValue({
+      items: [
+        event('client_folder.viewed', 59),
+        event('document.stored', 58),
+        event('audit.log_view', 57),
+        event('contract.installment_paid', 56),
+        event('client_folder.updated', 55),
+        event('document.status_updated', 54),
+        event('auth.login', 53),
+        event('client_folder.created', 52),
+      ],
+      next_cursor: null,
+    })
+
+    const events = await listRecentAuditEvents(authenticatedGet)
+
+    expect(events.map((item) => item.action)).toEqual([
+      'document.stored',
+      'contract.installment_paid',
+      'client_folder.updated',
+      'document.status_updated',
+      'auth.login',
+    ])
   })
 
   it('encodes both stable cursor fields when loading an older page', async () => {

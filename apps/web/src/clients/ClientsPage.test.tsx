@@ -2,28 +2,8 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { ApiError, type DownloadedFile } from '../lib/apiClient'
 import type { ClientCursor, ClientFolder, ClientFolderPage } from './clientsApi'
 import { ClientsPage } from './ClientsPage'
-
-function deferred<T>() {
-  let resolve!: (value: T) => void
-  let reject!: (reason?: unknown) => void
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res
-    reject = rej
-  })
-  return { promise, resolve, reject }
-}
-
-const pdfFile: DownloadedFile = {
-  blob: new Blob(['%PDF']),
-  filename: 'ficha-cadastral-ana-souza.pdf',
-}
-
-// O download real usa URL.createObjectURL, ausente no jsdom; o teste do PDF
-// verifica a chamada ao caso de uso, não o salvamento em disco.
-vi.mock('../lib/download', () => ({ saveDownloadedFile: vi.fn() }))
 
 const ANA_ID = '00000000-0000-0000-0000-000000000001'
 const BRUNO_ID = '00000000-0000-0000-0000-000000000002'
@@ -32,6 +12,11 @@ const CURSOR: ClientCursor = {
   display_name: 'Ana Souza',
   id: ANA_ID,
 }
+
+type LoadPage = (
+  cursor: ClientCursor | null,
+  query: string | null,
+) => Promise<ClientFolderPage>
 
 function folder(id: string, displayName: string): ClientFolder {
   return {
@@ -52,6 +37,23 @@ function page(
   return { items: [folder(id, displayName)], nextCursor }
 }
 
+const EMPTY: ClientFolderPage = { items: [], nextCursor: null }
+
+function renderPage(
+  props: Partial<Parameters<typeof ClientsPage>[0]> & { loadPage: LoadPage },
+) {
+  const onOpenFolder = props.onOpenFolder ?? vi.fn()
+  const createFolder = props.createFolder ?? vi.fn()
+  render(
+    <ClientsPage
+      createFolder={createFolder}
+      onOpenFolder={onOpenFolder}
+      {...props}
+    />,
+  )
+  return { onOpenFolder, createFolder }
+}
+
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
@@ -60,25 +62,11 @@ afterEach(() => {
 describe('ClientsPage', () => {
   it('loads older pages with the stable cursor and keeps prior clients', async () => {
     const loadPage = vi
-      .fn<
-        (
-          cursor: ClientCursor | null,
-          query: string | null,
-        ) => Promise<ClientFolderPage>
-      >()
+      .fn<LoadPage>()
       .mockResolvedValueOnce(page(ANA_ID, 'Ana Souza', CURSOR))
       .mockResolvedValueOnce(page(BRUNO_ID, 'Bruno Lima', null))
     const user = userEvent.setup()
-
-    render(
-      <ClientsPage
-        onOpenDocuments={vi.fn()}
-        exportProfile={vi.fn()}
-        loadPage={loadPage}
-        createFolder={vi.fn()}
-        updateFolder={vi.fn()}
-      />,
-    )
+    renderPage({ loadPage })
 
     expect(await screen.findByText('Ana Souza')).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Carregar mais' }))
@@ -89,42 +77,26 @@ describe('ClientsPage', () => {
     expect(loadPage).toHaveBeenNthCalledWith(2, CURSOR, null)
   })
 
-  it('shows an explicit empty state', async () => {
-    render(
-      <ClientsPage
-        onOpenDocuments={vi.fn()}
-        exportProfile={vi.fn()}
-        loadPage={() => Promise.resolve({ items: [], nextCursor: null })}
-        createFolder={vi.fn()}
-        updateFolder={vi.fn()}
-      />,
-    )
+  it('shows an explicit empty state with a way to create the first folder', async () => {
+    const user = userEvent.setup()
+    renderPage({ loadPage: () => Promise.resolve(EMPTY) })
 
     expect(
       await screen.findByText('Nenhum cliente cadastrado ainda.'),
     ).toBeVisible()
+    const buttons = screen.getAllByRole('button', { name: 'Novo cliente' })
+    await user.click(buttons[buttons.length - 1])
+
+    expect(screen.getByRole('heading', { name: 'Novo cliente' })).toBeVisible()
   })
 
   it('retries an initial failure', async () => {
     const loadPage = vi
-      .fn<
-        (
-          cursor: ClientCursor | null,
-          query: string | null,
-        ) => Promise<ClientFolderPage>
-      >()
+      .fn<LoadPage>()
       .mockRejectedValueOnce(new Error('service unavailable'))
-      .mockResolvedValueOnce({ items: [], nextCursor: null })
+      .mockResolvedValueOnce(EMPTY)
     const user = userEvent.setup()
-    render(
-      <ClientsPage
-        onOpenDocuments={vi.fn()}
-        exportProfile={vi.fn()}
-        loadPage={loadPage}
-        createFolder={vi.fn()}
-        updateFolder={vi.fn()}
-      />,
-    )
+    renderPage({ loadPage })
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Não foi possível consultar os clientes agora.',
@@ -137,25 +109,10 @@ describe('ClientsPage', () => {
     ).toBeVisible()
   })
 
-  it('reloads from the first page when the search query changes', async () => {
-    const loadPage = vi
-      .fn<
-        (
-          cursor: ClientCursor | null,
-          query: string | null,
-        ) => Promise<ClientFolderPage>
-      >()
-      .mockResolvedValue({ items: [], nextCursor: null })
+  it('reloads from the first page when the search changes and can clear it', async () => {
+    const loadPage = vi.fn<LoadPage>().mockResolvedValue(EMPTY)
     const user = userEvent.setup()
-    render(
-      <ClientsPage
-        onOpenDocuments={vi.fn()}
-        exportProfile={vi.fn()}
-        loadPage={loadPage}
-        createFolder={vi.fn()}
-        updateFolder={vi.fn()}
-      />,
-    )
+    renderPage({ loadPage })
     await waitFor(() => expect(loadPage).toHaveBeenCalledTimes(1))
 
     await user.type(screen.getByLabelText('Buscar cliente'), 'ana')
@@ -163,31 +120,50 @@ describe('ClientsPage', () => {
 
     await waitFor(() => expect(loadPage).toHaveBeenCalledTimes(2))
     expect(loadPage).toHaveBeenNthCalledWith(2, null, 'ana')
+    expect(
+      await screen.findByText('Nenhum cliente encontrado para “ana”.'),
+    ).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Limpar busca' }))
+    await waitFor(() => expect(loadPage).toHaveBeenCalledTimes(3))
+    expect(loadPage).toHaveBeenNthCalledWith(3, null, null)
+    expect(screen.getByLabelText('Buscar cliente')).toHaveValue('')
   })
 
-  it('creates a client and returns to the refreshed list', async () => {
-    const loadPage = vi
-      .fn<
-        (
-          cursor: ClientCursor | null,
-          query: string | null,
-        ) => Promise<ClientFolderPage>
-      >()
-      .mockResolvedValue({ items: [], nextCursor: null })
-    const createFolder = vi.fn().mockResolvedValue(folder(ANA_ID, 'Ana Souza'))
+  it('does not reload when the same search is submitted twice', async () => {
+    const loadPage = vi.fn<LoadPage>().mockResolvedValue(EMPTY)
     const user = userEvent.setup()
-    render(
-      <ClientsPage
-        onOpenDocuments={vi.fn()}
-        exportProfile={vi.fn()}
-        loadPage={loadPage}
-        createFolder={createFolder}
-        updateFolder={vi.fn()}
-      />,
-    )
+    renderPage({ loadPage })
     await waitFor(() => expect(loadPage).toHaveBeenCalledTimes(1))
 
-    await user.click(screen.getByRole('button', { name: 'Novo cliente' }))
+    await user.click(screen.getByRole('button', { name: 'Buscar' }))
+
+    expect(loadPage).toHaveBeenCalledTimes(1)
+  })
+
+  it('opens the folder of the chosen client', async () => {
+    const onOpenFolder = vi.fn()
+    const user = userEvent.setup()
+    renderPage({
+      loadPage: () => Promise.resolve(page(ANA_ID, 'Ana Souza', null)),
+      onOpenFolder,
+    })
+
+    await user.click(await screen.findByRole('button', { name: /Ana Souza/ }))
+
+    expect(onOpenFolder).toHaveBeenCalledWith(folder(ANA_ID, 'Ana Souza'))
+  })
+
+  it('creates a client and opens the new folder', async () => {
+    const loadPage = vi.fn<LoadPage>().mockResolvedValue(EMPTY)
+    const created = folder(ANA_ID, 'Ana Souza')
+    const createFolder = vi.fn().mockResolvedValue(created)
+    const onOpenFolder = vi.fn()
+    const user = userEvent.setup()
+    renderPage({ loadPage, createFolder, onOpenFolder })
+    await waitFor(() => expect(loadPage).toHaveBeenCalledTimes(1))
+
+    await user.click(screen.getAllByRole('button', { name: 'Novo cliente' })[0])
     await user.type(screen.getByLabelText('Nome do cliente'), 'Ana Souza')
     await user.click(screen.getByRole('button', { name: 'Criar cliente' }))
 
@@ -198,28 +174,36 @@ describe('ClientsPage', () => {
         profile_data: {},
       }),
     )
-    await waitFor(() => expect(loadPage).toHaveBeenCalledTimes(2))
+    expect(onOpenFolder).toHaveBeenCalledWith(created)
+  })
+
+  it('asks for a name before calling the service', async () => {
+    const createFolder = vi.fn()
+    const user = userEvent.setup()
+    renderPage({ loadPage: () => Promise.resolve(EMPTY), createFolder })
+
+    await user.click(
+      (await screen.findAllByRole('button', { name: 'Novo cliente' }))[0],
+    )
+    await user.click(screen.getByRole('button', { name: 'Criar cliente' }))
+
+    expect(createFolder).not.toHaveBeenCalled()
+    const name = screen.getByLabelText('Nome do cliente')
+    expect(name).toHaveAttribute('aria-invalid', 'true')
+    expect(name).toHaveFocus()
     expect(
-      await screen.findByRole('heading', { name: 'Clientes' }),
+      screen.getByText('Informe um nome para identificar a pasta.'),
     ).toBeVisible()
   })
 
   it('keeps the form open and identifies an invalid optional email', async () => {
-    const loadPage = vi.fn().mockResolvedValue({ items: [], nextCursor: null })
     const createFolder = vi.fn()
     const user = userEvent.setup()
-    render(
-      <ClientsPage
-        onOpenDocuments={vi.fn()}
-        exportProfile={vi.fn()}
-        loadPage={loadPage}
-        createFolder={createFolder}
-        updateFolder={vi.fn()}
-      />,
-    )
-    await waitFor(() => expect(loadPage).toHaveBeenCalledTimes(1))
+    renderPage({ loadPage: () => Promise.resolve(EMPTY), createFolder })
 
-    await user.click(screen.getByRole('button', { name: 'Novo cliente' }))
+    await user.click(
+      (await screen.findAllByRole('button', { name: 'Novo cliente' }))[0],
+    )
     await user.type(screen.getByLabelText('Nome do cliente'), 'Ana Souza')
     const email = screen.getByLabelText('E-mail para comunicações (opcional)')
     await user.type(email, 'email-invalido')
@@ -235,212 +219,49 @@ describe('ClientsPage', () => {
     expect(email).toHaveFocus()
   })
 
-  it('edits an existing client', async () => {
-    const loadPage = vi
-      .fn<
-        (
-          cursor: ClientCursor | null,
-          query: string | null,
-        ) => Promise<ClientFolderPage>
-      >()
-      .mockResolvedValue(page(ANA_ID, 'Ana Souza', null))
-    const updateFolder = vi
-      .fn()
-      .mockResolvedValue(folder(ANA_ID, 'Ana Souza Lima'))
+  it('adds a suggested field and focuses its value', async () => {
+    const createFolder = vi.fn().mockResolvedValue(folder(ANA_ID, 'Ana'))
     const user = userEvent.setup()
-    render(
-      <ClientsPage
-        onOpenDocuments={vi.fn()}
-        exportProfile={vi.fn()}
-        loadPage={loadPage}
-        createFolder={vi.fn()}
-        updateFolder={updateFolder}
-      />,
-    )
-    expect(await screen.findByText('Ana Souza')).toBeVisible()
+    renderPage({ loadPage: () => Promise.resolve(EMPTY), createFolder })
 
-    await user.click(screen.getByRole('button', { name: 'Editar' }))
-    const nameField = screen.getByLabelText('Nome do cliente')
-    await user.clear(nameField)
-    await user.type(nameField, 'Ana Souza Lima')
-    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }))
+    await user.click(
+      (await screen.findAllByRole('button', { name: 'Novo cliente' }))[0],
+    )
+    await user.type(screen.getByLabelText('Nome do cliente'), 'Ana')
+    await user.click(screen.getByRole('button', { name: 'Telefone' }))
+    await waitFor(() =>
+      expect(screen.getByLabelText('Valor do campo')).toHaveFocus(),
+    )
+    await user.keyboard('(92) 90000-0000')
+    expect(
+      screen.queryByRole('button', { name: 'Telefone' }),
+    ).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Criar cliente' }))
 
     await waitFor(() =>
-      expect(updateFolder).toHaveBeenCalledWith(ANA_ID, {
-        display_name: 'Ana Souza Lima',
+      expect(createFolder).toHaveBeenCalledWith({
+        display_name: 'Ana',
         email: null,
-        profile_data: {},
+        profile_data: { Telefone: '(92) 90000-0000' },
       }),
     )
   })
 
-  it('opens the documents of the chosen folder', async () => {
-    const loadPage = vi
-      .fn<
-        (
-          cursor: ClientCursor | null,
-          query: string | null,
-        ) => Promise<ClientFolderPage>
-      >()
-      .mockResolvedValue(page(ANA_ID, 'Ana Souza', null))
-    const onOpenDocuments = vi.fn()
+  it('starts on the form when asked and reports when it is closed', async () => {
+    const onCreateClosed = vi.fn()
     const user = userEvent.setup()
-
-    render(
-      <ClientsPage
-        onOpenDocuments={onOpenDocuments}
-        exportProfile={vi.fn()}
-        loadPage={loadPage}
-        createFolder={vi.fn()}
-        updateFolder={vi.fn()}
-      />,
-    )
-    expect(await screen.findByText('Ana Souza')).toBeVisible()
-
-    await user.click(screen.getByRole('button', { name: 'Documentos' }))
-
-    expect(onOpenDocuments).toHaveBeenCalledWith(folder(ANA_ID, 'Ana Souza'))
-  })
-
-  it('opens the contracts of the chosen folder', async () => {
-    const loadPage = vi.fn().mockResolvedValue(page(ANA_ID, 'Ana Souza', null))
-    const onOpenContracts = vi.fn()
-    const user = userEvent.setup()
-
-    render(
-      <ClientsPage
-        onOpenDocuments={vi.fn()}
-        onOpenContracts={onOpenContracts}
-        exportProfile={vi.fn()}
-        loadPage={loadPage}
-        createFolder={vi.fn()}
-        updateFolder={vi.fn()}
-      />,
-    )
-    expect(await screen.findByText('Ana Souza')).toBeVisible()
-
-    await user.click(screen.getByRole('button', { name: 'Contratos' }))
-
-    expect(onOpenContracts).toHaveBeenCalledWith(folder(ANA_ID, 'Ana Souza'))
-  })
-
-  it('generates the profile PDF for the chosen folder', async () => {
-    const loadPage = vi.fn().mockResolvedValue(page(ANA_ID, 'Ana Souza', null))
-    const exportProfile = vi.fn().mockResolvedValue({
-      blob: new Blob(['%PDF']),
-      filename: 'ficha-cadastral-ana-souza.pdf',
+    renderPage({
+      loadPage: () => Promise.resolve(EMPTY),
+      startCreating: true,
+      onCreateClosed,
     })
-    const user = userEvent.setup()
 
-    render(
-      <ClientsPage
-        onOpenDocuments={vi.fn()}
-        exportProfile={exportProfile}
-        loadPage={loadPage}
-        createFolder={vi.fn()}
-        updateFolder={vi.fn()}
-      />,
-    )
-    expect(await screen.findByText('Ana Souza')).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Novo cliente' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
 
-    await user.click(screen.getByRole('button', { name: 'Ficha PDF' }))
-
-    await waitFor(() =>
-      expect(exportProfile).toHaveBeenCalledWith(folder(ANA_ID, 'Ana Souza')),
-    )
-  })
-
-  it('blocks a second generation while one is pending and re-enables after it settles', async () => {
-    const loadPage = vi.fn().mockResolvedValue({
-      items: [folder(ANA_ID, 'Ana Souza'), folder(BRUNO_ID, 'Bruno Lima')],
-      nextCursor: null,
-    })
-    const ana = deferred<DownloadedFile>()
-    const exportProfile = vi.fn().mockReturnValueOnce(ana.promise)
-    const user = userEvent.setup()
-
-    render(
-      <ClientsPage
-        onOpenDocuments={vi.fn()}
-        exportProfile={exportProfile}
-        loadPage={loadPage}
-        createFolder={vi.fn()}
-        updateFolder={vi.fn()}
-      />,
-    )
-    expect(await screen.findByText('Ana Souza')).toBeVisible()
-
-    const [anaButton, brunoButton] = screen.getAllByRole('button', {
-      name: 'Ficha PDF',
-    })
-    await user.click(anaButton)
-
-    // Enquanto a ficha de Ana está pendente, todos os botões ficam inativos.
+    expect(onCreateClosed).toHaveBeenCalledOnce()
     expect(
-      await screen.findByRole('button', { name: 'Gerando…' }),
-    ).toBeDisabled()
-    expect(brunoButton).toBeDisabled()
-
-    // Clicar em Bruno não dispara uma segunda geração concorrente.
-    await user.click(brunoButton)
-    expect(exportProfile).toHaveBeenCalledTimes(1)
-    expect(exportProfile).toHaveBeenCalledWith(folder(ANA_ID, 'Ana Souza'))
-
-    // Concluída a operação, os botões voltam a ficar habilitados.
-    ana.resolve(pdfFile)
-    await waitFor(() =>
-      expect(screen.getAllByRole('button', { name: 'Ficha PDF' })).toHaveLength(
-        2,
-      ),
-    )
-    for (const button of screen.getAllByRole('button', { name: 'Ficha PDF' })) {
-      expect(button).toBeEnabled()
-    }
-  })
-
-  it('ignores a double click on the same generate button', async () => {
-    const loadPage = vi.fn().mockResolvedValue(page(ANA_ID, 'Ana Souza', null))
-    const pending = deferred<DownloadedFile>()
-    const exportProfile = vi.fn().mockReturnValue(pending.promise)
-    const user = userEvent.setup()
-
-    render(
-      <ClientsPage
-        onOpenDocuments={vi.fn()}
-        exportProfile={exportProfile}
-        loadPage={loadPage}
-        createFolder={vi.fn()}
-        updateFolder={vi.fn()}
-      />,
-    )
-    expect(await screen.findByText('Ana Souza')).toBeVisible()
-
-    await user.dblClick(screen.getByRole('button', { name: 'Ficha PDF' }))
-
-    expect(exportProfile).toHaveBeenCalledTimes(1)
-    pending.resolve(pdfFile)
-  })
-
-  it('shows an alert when the profile PDF cannot be generated', async () => {
-    const loadPage = vi.fn().mockResolvedValue(page(ANA_ID, 'Ana Souza', null))
-    const exportProfile = vi.fn().mockRejectedValue(new ApiError(404, 'gone'))
-    const user = userEvent.setup()
-
-    render(
-      <ClientsPage
-        onOpenDocuments={vi.fn()}
-        exportProfile={exportProfile}
-        loadPage={loadPage}
-        createFolder={vi.fn()}
-        updateFolder={vi.fn()}
-      />,
-    )
-    expect(await screen.findByText('Ana Souza')).toBeVisible()
-
-    await user.click(screen.getByRole('button', { name: 'Ficha PDF' }))
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'não existe mais',
-    )
+      await screen.findByRole('heading', { name: 'Clientes' }),
+    ).toBeVisible()
   })
 })

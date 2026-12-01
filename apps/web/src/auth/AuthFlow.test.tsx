@@ -6,6 +6,21 @@ import { App } from '../App'
 import { ApiError } from '../lib/apiClient'
 import * as authApi from './authApi'
 
+const EMPTY_OVERVIEW = {
+  as_of: '2026-11-30',
+  clients_total: 0,
+  documents_total: 0,
+  documents_pending: 0,
+  documents_incorrect: 0,
+  contracts_active: 0,
+  overdue_installments: 0,
+  overdue_amount_cents: 0,
+  receivable_amount_cents: 0,
+  attention: [],
+  upcoming_installments: [],
+  recent_clients: [],
+}
+
 async function signIn(sessionLifetimeMs = 60_000) {
   vi.spyOn(authApi, 'requiresSetup').mockResolvedValue(false)
   vi.spyOn(authApi, 'login').mockImplementation(async () => ({
@@ -19,11 +34,16 @@ async function signIn(sessionLifetimeMs = 60_000) {
   }))
   vi.stubGlobal(
     'fetch',
-    vi.fn().mockResolvedValue({
+    vi.fn().mockImplementation(async (input: unknown) => ({
       ok: true,
       status: 200,
-      json: () => Promise.resolve({ items: [], limit: 5, next_cursor: null }),
-    }),
+      json: () =>
+        Promise.resolve(
+          String(input).endsWith('/overview')
+            ? EMPTY_OVERVIEW
+            : { items: [], next_cursor: null },
+        ),
+    })),
   )
 
   const user = userEvent.setup()
@@ -34,11 +54,8 @@ async function signIn(sessionLifetimeMs = 60_000) {
   )
   await user.type(screen.getByLabelText('Senha'), 'senha-segura-123')
   await user.click(screen.getByRole('button', { name: 'Entrar' }))
-  expect(
-    await screen.findByRole('heading', {
-      name: 'Bem-vindo, Proprietário Delta Force',
-    }),
-  ).toBeVisible()
+  expect(await screen.findByRole('heading', { name: 'Início' })).toBeVisible()
+  expect(screen.getByText('Proprietário Delta Force')).toBeVisible()
   return user
 }
 
@@ -95,16 +112,8 @@ describe('owner authentication flow', () => {
     )
 
     await waitFor(() => expect(setupSpy).toHaveBeenCalledOnce())
-    expect(
-      await screen.findByRole('heading', {
-        name: 'Bem-vindo, Proprietário Delta Force',
-      }),
-    ).toBeVisible()
-    expect(
-      screen.getByText(
-        'Clientes, documentos, contratos e modelos já estão disponíveis. O envio de e-mails aguarda a configuração segura do remetente.',
-      ),
-    ).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'Início' })).toBeVisible()
+    expect(screen.getByText('Proprietário Delta Force')).toBeVisible()
     expect(
       screen.queryByText(/a próxima etapa adicionará/i),
     ).not.toBeInTheDocument()
@@ -147,6 +156,44 @@ describe('owner authentication flow', () => {
       'aria-describedby',
       'setup-validation-error',
     )
+  })
+
+  it('points to the e-mail when only the e-mail is rejected', async () => {
+    vi.spyOn(authApi, 'requiresSetup').mockResolvedValue(true)
+    vi.spyOn(authApi, 'setupOwner').mockRejectedValue(
+      new ApiError(422, 'Unprocessable Entity', ['email']),
+    )
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.type(
+      await screen.findByLabelText('Nome completo'),
+      'Proprietário',
+    )
+    await user.type(screen.getByLabelText('E-mail'), 'teste@exemplo.test')
+    await user.type(screen.getByLabelText('Senha'), 'senha-segura-123')
+    await user.type(
+      screen.getByLabelText('Confirmar senha'),
+      'senha-segura-123',
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'Criar conta e entrar' }),
+    )
+
+    expect(
+      await screen.findByText('Este endereço de e-mail não foi aceito.', {
+        exact: false,
+      }),
+    ).toBeVisible()
+    expect(screen.getByLabelText('E-mail')).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    )
+    expect(screen.getByLabelText('E-mail')).toHaveFocus()
+    expect(screen.getByLabelText('Nome completo')).not.toHaveAttribute(
+      'aria-invalid',
+    )
+    expect(screen.getByLabelText('Senha')).not.toHaveAttribute('aria-invalid')
   })
 
   it('validates email and UTF-8 password size before calling the API', async () => {
@@ -260,9 +307,15 @@ describe('owner authentication flow', () => {
   it('loads recent activity with the in-memory session token', async () => {
     await signIn()
 
-    await waitFor(() => expect(fetch).toHaveBeenCalledOnce())
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
     expect(fetch).toHaveBeenCalledWith(
-      'http://localhost:8000/audit/events?limit=5',
+      'http://localhost:8000/overview',
+      expect.objectContaining({
+        headers: { Authorization: 'Bearer raw-secret-token' },
+      }),
+    )
+    expect(fetch).toHaveBeenCalledWith(
+      'http://localhost:8000/audit/events?limit=40',
       expect.objectContaining({
         headers: { Authorization: 'Bearer raw-secret-token' },
       }),
@@ -271,14 +324,14 @@ describe('owner authentication flow', () => {
 
   it('opens the complete authenticated audit history from the menu', async () => {
     const user = await signIn()
-    await waitFor(() => expect(fetch).toHaveBeenCalledOnce())
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
 
-    await user.click(screen.getByRole('button', { name: 'Auditoria' }))
+    await user.click(screen.getByRole('button', { name: 'Histórico' }))
 
     expect(
-      await screen.findByRole('heading', { name: 'Histórico de auditoria' }),
+      await screen.findByRole('heading', { name: 'Histórico' }),
     ).toBeVisible()
-    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3))
     expect(fetch).toHaveBeenLastCalledWith(
       'http://localhost:8000/audit/events?limit=20',
       expect.objectContaining({
@@ -286,19 +339,13 @@ describe('owner authentication flow', () => {
       }),
     )
 
-    await user.click(
-      screen.getByRole('button', { name: '← Voltar para visão geral' }),
-    )
-    expect(
-      await screen.findByRole('heading', {
-        name: 'Bem-vindo, Proprietário Delta Force',
-      }),
-    ).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Voltar ao início' }))
+    expect(await screen.findByRole('heading', { name: 'Início' })).toBeVisible()
   })
 
   it('opens email preparation with authenticated template and triage requests', async () => {
     const user = await signIn()
-    await waitFor(() => expect(fetch).toHaveBeenCalledOnce())
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
     vi.mocked(fetch).mockImplementation(async (input) => {
       const url = String(input)
       if (url.endsWith('/email-sender-settings')) {
@@ -321,11 +368,11 @@ describe('owner authentication flow', () => {
     await user.click(screen.getByRole('button', { name: /^E-mails/ }))
 
     expect(
-      await screen.findByRole('heading', { name: 'Preparação de e-mails' }),
+      await screen.findByRole('heading', { name: 'E-mails' }),
     ).toBeVisible()
     expect(await screen.findByText('Configure o remetente')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Revisar envio' })).toBeDisabled()
-    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(5))
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(6))
     expect(fetch).toHaveBeenCalledWith(
       'http://localhost:8000/message-templates',
       expect.objectContaining({
@@ -377,9 +424,7 @@ describe('owner authentication flow', () => {
       await screen.findByRole('button', { name: 'Entrar' }),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('heading', {
-        name: 'Bem-vindo, Proprietário Delta Force',
-      }),
+      screen.queryByRole('heading', { name: 'Início' }),
     ).not.toBeInTheDocument()
   })
 
@@ -396,9 +441,7 @@ describe('owner authentication flow', () => {
       'Você saiu deste aplicativo, mas não foi possível confirmar o encerramento no serviço local.',
     )
     expect(
-      screen.queryByRole('heading', {
-        name: 'Bem-vindo, Proprietário Delta Force',
-      }),
+      screen.queryByRole('heading', { name: 'Início' }),
     ).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Entrar' })).toBeInTheDocument()
   })
@@ -410,9 +453,7 @@ describe('owner authentication flow', () => {
       await screen.findByRole('button', { name: 'Entrar' }, { timeout: 2_000 }),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('heading', {
-        name: 'Bem-vindo, Proprietário Delta Force',
-      }),
+      screen.queryByRole('heading', { name: 'Início' }),
     ).not.toBeInTheDocument()
   })
 })

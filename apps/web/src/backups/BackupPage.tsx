@@ -229,11 +229,10 @@ export function BackupPage({
     >
       <header className="backup-heading">
         <div>
-          <p className="eyebrow">Proteção do acervo</p>
           <h1 id="backup-title">Backup e restauração</h1>
           <p>
-            Uma cópia protegida de clientes, documentos e histórico no seu HD
-            externo.
+            Uma cópia protegida por senha de clientes, documentos e histórico,
+            guardada no seu HD externo.
           </p>
         </div>
         <button className="secondary-button" onClick={onBack} disabled={busy}>
@@ -241,7 +240,13 @@ export function BackupPage({
         </button>
       </header>
       {!available ? (
-        <p role="status">Este fluxo está disponível no aplicativo Windows.</p>
+        <div className="unavailable-note">
+          <p role="status">Este fluxo está disponível no aplicativo Windows.</p>
+          <p>
+            Abra o Delta Force pelo ícone da área de trabalho, conecte o HD
+            externo e volte a esta tela para criar ou restaurar uma cópia.
+          </p>
+        </div>
       ) : (
         <>
           {error && (
@@ -266,7 +271,6 @@ export function BackupPage({
             className="backup-create"
             aria-labelledby="backup-create-title"
           >
-            <p className="eyebrow">Criar uma cópia</p>
             <h2 id="backup-create-title">Proteja os dados deste computador</h2>
             <p>
               Escolha uma pasta no HD externo. A cópia será criptografada e os
@@ -419,7 +423,6 @@ export function BackupPage({
             </form>
           </section>
           <section className="backup-restore" aria-labelledby="restore-title">
-            <p className="eyebrow">Recuperar uma cópia</p>
             <h2 id="restore-title">Restaurar dados do backup</h2>
             <p>
               A restauração substitui os dados deste computador. Crie uma cópia

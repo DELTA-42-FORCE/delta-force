@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { AUDIT_ACTION_GROUPS } from './auditApi'
 import type {
   AuditActionFilter,
   AuditCursor,
@@ -17,26 +18,6 @@ interface AuditHistoryPageProps {
   ) => Promise<AuditEventPage>
   onBack: () => void
 }
-
-const ACTION_FILTER_OPTIONS: ReadonlyArray<
-  readonly [AuditActionFilter, string]
-> = [
-  ['backup.created', 'Backups criados'],
-  ['backup.restore_reviewed', 'Revisões de backup'],
-  ['backup.restore_authorized', 'Autorizações de restauração'],
-  ['backup.restore_applied', 'Restaurações concluídas'],
-  ['backup.reminder_updated', 'Lembretes de backup'],
-  ['auth.owner_setup', 'Criação da conta'],
-  ['auth.login', 'Entradas'],
-  ['auth.owner_profile_view', 'Consultas ao perfil'],
-  ['auth.logout', 'Saídas'],
-  ['auth.access_denied', 'Acessos negados'],
-  ['audit.log_view', 'Consultas à auditoria'],
-  ['contract.created', 'Contratos cadastrados'],
-  ['contract.viewed', 'Consultas a contratos'],
-  ['contract.installment_paid', 'Pagamentos de parcelas'],
-  ['contract.cancelled', 'Contratos cancelados'],
-]
 
 const RESULT_FILTER_OPTIONS: ReadonlyArray<
   readonly [AuditResultFilter, string]
@@ -139,24 +120,22 @@ export function AuditHistoryPage({ loadPage, onBack }: AuditHistoryPageProps) {
 
   return (
     <section className="audit-page" aria-labelledby="audit-history-title">
-      <button
-        className="text-button audit-page__back"
-        type="button"
-        onClick={onBack}
-      >
-        ← Voltar para visão geral
-      </button>
       <div className="audit-page__heading">
         <div>
-          <p className="eyebrow">Segurança e controle</p>
-          <h1 id="audit-history-title">Histórico de auditoria</h1>
+          <h1 id="audit-history-title">Histórico</h1>
           <p>
-            Consulte as ações relevantes registradas pelo CRM neste computador.
+            Tudo o que foi consultado, criado, alterado ou enviado no Delta
+            Force fica registrado aqui, com data e hora. O registro não pode ser
+            apagado.
           </p>
         </div>
-        <span className="status-pill">
-          <span aria-hidden="true">●</span> Acesso protegido
-        </span>
+        <button
+          className="secondary-button compact-button"
+          type="button"
+          onClick={onBack}
+        >
+          Voltar ao início
+        </button>
       </div>
 
       <div className="audit-filters" aria-label="Filtros do histórico">
@@ -167,10 +146,14 @@ export function AuditHistoryPage({ loadPage, onBack }: AuditHistoryPageProps) {
             onChange={(event) => changeActionFilter(event.target.value)}
           >
             <option value="">Todas as ações</option>
-            {ACTION_FILTER_OPTIONS.map(([value, label]) => (
-              <option value={value} key={value}>
-                {label}
-              </option>
+            {AUDIT_ACTION_GROUPS.map((group) => (
+              <optgroup label={group.label} key={group.label}>
+                {group.actions.map(([value, , filterLabel]) => (
+                  <option value={value} key={value}>
+                    {filterLabel}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </select>
         </label>

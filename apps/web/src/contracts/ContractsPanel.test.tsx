@@ -63,7 +63,7 @@ describe('ContractsPanel', () => {
     )
 
     expect(await screen.findByText('R$ 12.000,03')).toBeVisible()
-    expect(screen.getByText(/R\$ 10\.000,03 · vence/)).toBeVisible()
+    expect(screen.getAllByText('R$ 10.000,03')[0]).toBeVisible()
     await user.clear(screen.getByLabelText('Pagamento da parcela 1'))
     await user.type(
       screen.getByLabelText('Pagamento da parcela 1'),

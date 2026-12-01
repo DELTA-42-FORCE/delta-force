@@ -37,4 +37,24 @@ describe('apiFetch', () => {
       message: 'invalid session',
     } satisfies Partial<ApiError>)
   })
+
+  it('names the fields rejected by validation', async () => {
+    mockFetch({
+      ok: false,
+      status: 422,
+      statusText: 'Unprocessable Entity',
+      json: () =>
+        Promise.resolve({
+          detail: [
+            { type: 'value_error', loc: ['body', 'email'], msg: 'invalid' },
+            { type: 'missing', loc: ['body', 'password'], msg: 'missing' },
+          ],
+        }),
+    })
+
+    await expect(apiFetch('/auth/setup')).rejects.toMatchObject({
+      status: 422,
+      fields: ['email', 'password'],
+    })
+  })
 })
