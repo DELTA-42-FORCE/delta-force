@@ -3,7 +3,6 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
-from fastapi.exception_handlers import request_validation_exception_handler
 from starlette.responses import JSONResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import ValidationError
@@ -75,12 +74,23 @@ def create_app(desktop_runtime: DesktopRuntime | None = None) -> FastAPI:
     app.include_router(backups_router)
 
     @app.exception_handler(RequestValidationError)
-    async def safe_backup_validation(
+    async def safe_validation(
         request: Request, error: RequestValidationError
     ) -> Response:
         if request.url.path.startswith("/backups"):
             return JSONResponse({"detail": "backup_invalid_input"}, status_code=422)
-        return await request_validation_exception_handler(request, error)
+        # A resposta padrão do FastAPI devolve o valor recebido ("input"), o que
+        # ecoaria uma senha recusada no primeiro acesso ou no login. Mantém só
+        # o necessário para a interface apontar o campo: tipo, local e mensagem.
+        return JSONResponse(
+            {
+                "detail": [
+                    {key: item[key] for key in ("type", "loc", "msg") if key in item}
+                    for item in error.errors()
+                ]
+            },
+            status_code=422,
+        )
 
     @app.get("/health", tags=["health"])
     def health_check() -> dict[str, str]:

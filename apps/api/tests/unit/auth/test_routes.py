@@ -153,6 +153,9 @@ def test_auth_routes_reject_password_over_72_utf8_bytes(
 
     assert response.status_code == 422
     assert response.json()["detail"][0]["loc"] == ["body", "password"]
+    # A senha recusada nunca volta na resposta.
+    assert "á" * 37 not in response.text
+    assert "input" not in response.json()["detail"][0]
 
 
 def test_protected_route_without_token_is_rejected(client: TestClient) -> None:
