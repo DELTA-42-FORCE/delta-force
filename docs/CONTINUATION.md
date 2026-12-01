@@ -38,9 +38,12 @@ de iniciar uma tarefa.
   O contrato está em `docs/BACKUP_FLOW.md`.
 - #44 é a issue guarda-chuva e permanece **In progress** até concluir as
   entregas técnicas e os gates operacionais de #26/#27.
-- Custódia/recuperação da senha, frequência/retenção do HD, proteção do
-  equipamento e recuperação de conta são decisões operacionais pendentes para
-  o manual e o aceite; não invente respostas nem bloqueie o código já definido.
+- Respostas de 20/09/2026 registradas em `docs/CLIENT_DECISIONS.md` (01/12):
+  cópia da senha no celular mais um segundo local, sem recuperação pela equipe;
+  2 versões no HD (#117); recuperação por e-mail só para o login do CRM.
+  Continuam pendentes o segundo local da senha, quem restaura, frequência,
+  restauração sobre dados existentes e proteção do equipamento; não invente
+  respostas nem bloqueie o código já definido.
 
 ## E-mail e aceite
 

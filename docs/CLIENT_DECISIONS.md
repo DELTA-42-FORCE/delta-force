@@ -1,6 +1,6 @@
 # Decisões confirmadas com o cliente
 
-**Atualizado em 20 de setembro de 2026.** Este registro complementa o levantamento
+**Atualizado em 1 de dezembro de 2026.** Este registro complementa o levantamento
 de requisitos. Em caso de divergência, uma decisão posterior confirmada pelo
 cliente prevalece sobre uma hipótese anterior.
 
@@ -131,10 +131,30 @@ ainda pendentes na seção seguinte. Nenhum segredo é definido aqui.
   atuais (restauração em nova geração e troca de ponteiro durável, conforme a
   ADR 0004). Restaurar em instalação vazia permanece o caminho padrão.
 
+## Respostas do cliente sobre backup (20/09/2026, registradas em 01/12/2026)
+
+Respondidas pelo proprietário em 20/09/2026, repassadas pelo Aglison no canal da
+equipe e transcritas aqui em 01/12/2026. Nenhuma senha foi informada.
+
+- **Cópia da senha do backup:** um arquivo no celular do proprietário. A outra
+  opção citada, um arquivo de bloco de notas no próprio computador, **não conta
+  como cópia separada**: fica no mesmo equipamento cuja perda o backup protege.
+- **Senha perdida:** o proprietário não quer que o backup fique irrecuperável e
+  sugeriu recuperação pelo e-mail dele. Como a ADR 0004 não admite chave mestra
+  nem recuperação pela equipe, o responsável pelo produto decidiu em 01/12/2026:
+  - backup: manter **duas cópias da senha em locais separados** (o celular e um
+    segundo local ainda a definir pelo proprietário, fora do computador e do HD),
+    sem recuperação pela equipe;
+  - login do CRM: a recuperação por e-mail vale para a **senha de acesso**, com
+    código enviado ao e-mail do proprietário, depois que o remetente da #46
+    estiver configurado. Exige issue e decisão de segurança próprias.
+- **Versões no HD:** manter as **2 cópias mais recentes** e apagar as
+  anteriores. Implementação na #117.
+
 ## Perguntas em aberto aguardando o cliente
 
-Enviadas ao cliente em 15/09/2026 e reforçadas em 20/09/2026; **aguardando
-resposta**. Os pontos técnicos e operacionais que não dependem do cliente já
+Enviadas ao cliente em 15/09/2026 e reforçadas em 20/09/2026. As de backup
+respondidas estão na seção anterior; as demais seguem **aguardando resposta**. Os pontos técnicos e operacionais que não dependem do cliente já
 foram decididos pelo time (seção acima); permanecem abaixo somente as
 informações e preferências que apenas o proprietário pode definir. Enquanto não
 forem respondidas, as issues abaixo permanecem bloqueadas. Nenhuma senha,
@@ -159,30 +179,28 @@ segredo deve ser pedido ou registrado nesta issue.
 
 ### Backup e restauração por HD externo (issue #44)
 
-Já confirmado: o backup poderá usar uma senha digitada pelo proprietário.
+Já confirmado: o backup usa uma senha digitada pelo proprietário, com duas
+cópias guardadas e 2 versões no HD (seção anterior).
 
-1. Onde manterá uma cópia da senha de recuperação, separada do computador e do
-   HD externo (por exemplo, cofre físico ou gerenciador de senhas)? Não informe
-   a senha à equipe.
+1. Qual é o segundo local da cópia da senha do backup, além do celular, fora do
+   computador e do HD (por exemplo, papel em cofre ou gerenciador de senhas)?
+   Não informe a senha à equipe.
 2. Quem deverá poder restaurar o backup em um computador substituto: apenas o
    proprietário ou também uma pessoa de confiança indicada por ele?
-3. Se a senha do backup for perdida, haverá uma segunda cópia guardada em outro
-   local seguro ou ele aceita que o backup se torne irrecuperável?
-4. Com que frequência pretende conectar o HD e fazer backup? (O lembrete no
+3. Com que frequência pretende conectar o HD e fazer backup? (O lembrete no
    aplicativo já está decidido pelo time; aqui basta a periodicidade que você
    pretende manter.)
-5. Quantas versões anteriores deseja manter no HD, ou por quanto tempo? Isso é
-   diferente do prazo de guarda dos dados e documentos no CRM, que é indefinido.
-6. A restauração será usada apenas em uma instalação vazia ou também poderá
+4. A restauração será usada apenas em uma instalação vazia ou também poderá
    substituir dados já presentes? (A proteção — confirmação explícita e resguardo
    dos dados atuais — já está decidida pelo time; aqui basta você indicar se
    prevê esse uso.)
-7. O computador e o HD externo já usam senha do Windows e proteção de disco
+5. O computador e o HD externo já usam senha do Windows e proteção de disco
    (por exemplo, BitLocker)? Essa resposta ajuda a orientar a operação, mas não
    substitui a criptografia do backup.
-8. Após trocar o computador, como espera recuperar o acesso à conta do CRM caso
-   também tenha esquecido a senha de login? A senha do backup não deve revelar
-   nem reutilizar a senha de login.
+
+A recuperação do acesso à conta do CRM após esquecer a senha de login ficou
+encaminhada para código por e-mail (seção anterior); a senha do backup não deve
+revelar nem reutilizar a senha de login.
 
 O formato criptográfico, o snapshot consistente, a validação e a ativação
 recuperável com rollback foram definidos pelo time na ADR 0004 e estão
