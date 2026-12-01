@@ -88,7 +88,7 @@ const NAVIGATION: { view: Section; label: string; icon: IconName }[] = [
   { view: 'home', label: 'Início', icon: 'home' },
   { view: 'clients', label: 'Clientes', icon: 'clients' },
   { view: 'communications', label: 'E-mails', icon: 'mail' },
-  { view: 'imports', label: 'Importar pastas', icon: 'import' },
+  { view: 'imports', label: 'Importar pastas antigas', icon: 'import' },
   { view: 'backups', label: 'Backup', icon: 'backup' },
   { view: 'history', label: 'Histórico', icon: 'history' },
 ]
@@ -118,6 +118,10 @@ function Root() {
   const [creatingClient, setCreatingClient] = useState(false)
   const [clientsQuery, setClientsQuery] = useState<string | null>(null)
   const [topSearch, setTopSearch] = useState('')
+  const [emailPreselect, setEmailPreselect] = useState<{
+    clientId: string
+    status: 'pending' | 'incorrect_incomplete'
+  } | null>(null)
   const [backupBusy, setBackupBusy] = useState(false)
   const [backupReminder, setBackupReminder] = useState(false)
 
@@ -370,7 +374,20 @@ function Root() {
       setOpenFolder(null)
       setCreatingClient(false)
       setClientsQuery(null)
+      setEmailPreselect(null)
       setView(next)
+    },
+    [backupBusy],
+  )
+
+  // Do documento pendente direto para o e-mail, com o cliente já marcado.
+  const requestByEmail = useCallback(
+    (clientId: string, status: 'pending' | 'incorrect_incomplete') => {
+      if (backupBusy) return
+      setOpenFolder(null)
+      setCreatingClient(false)
+      setEmailPreselect({ clientId, status })
+      setView('communications')
     },
     [backupBusy],
   )
@@ -586,6 +603,12 @@ function Root() {
               />
             ) : view === 'communications' ? (
               <CommunicationsPage
+                key={
+                  emailPreselect === null
+                    ? 'emails'
+                    : `emails:${emailPreselect.clientId}:${emailPreselect.status}`
+                }
+                preselect={emailPreselect ?? undefined}
                 loadTemplates={loadTemplates}
                 createTemplate={createTemplate}
                 updateTemplate={updateTemplate}
@@ -616,6 +639,9 @@ function Root() {
                     embedded
                     focusAttach={focusAttach}
                     onChanged={onChanged}
+                    onRequestByEmail={(status) =>
+                      requestByEmail(folder.id, status)
+                    }
                     folder={folder}
                     loadPage={loadDocumentsPage}
                     attachDocument={attachDocument}

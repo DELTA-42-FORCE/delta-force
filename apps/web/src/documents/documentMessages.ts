@@ -55,7 +55,7 @@ export function describeOpenFailure(error: unknown): string {
   if (error instanceof ApiError) {
     return describeExportFailure(error)
   }
-  return 'Não foi possível abrir o documento neste computador. Ele pode ter sido movido ou removido fora do CRM — você ainda pode usar “Exportar cópia”.'
+  return 'Não foi possível abrir o documento neste computador. Ele pode ter sido movido ou removido fora do CRM — você ainda pode usar “Salvar cópia”.'
 }
 
 export function describeStatusUpdateFailure(error: unknown): string {

@@ -191,9 +191,7 @@ describe('ClientsPage', () => {
     const name = screen.getByLabelText('Nome do cliente')
     expect(name).toHaveAttribute('aria-invalid', 'true')
     expect(name).toHaveFocus()
-    expect(
-      screen.getByText('Informe um nome para identificar a pasta.'),
-    ).toBeVisible()
+    expect(screen.getByText('Digite o nome do cliente.')).toBeVisible()
   })
 
   it('keeps the form open and identifies an invalid optional email', async () => {
@@ -213,7 +211,7 @@ describe('ClientsPage', () => {
     expect(email).toHaveAttribute('aria-invalid', 'true')
     expect(
       screen.getByText(
-        'Informe um endereço de e-mail válido ou deixe o campo vazio.',
+        'Digite um e-mail completo, como nome@provedor.com.br, ou deixe em branco.',
       ),
     ).toBeVisible()
     expect(email).toHaveFocus()
@@ -228,13 +226,13 @@ describe('ClientsPage', () => {
       (await screen.findAllByRole('button', { name: 'Novo cliente' }))[0],
     )
     await user.type(screen.getByLabelText('Nome do cliente'), 'Ana')
-    await user.click(screen.getByRole('button', { name: 'Telefone' }))
+    await user.click(screen.getByRole('button', { name: '+ Telefone' }))
     await waitFor(() =>
       expect(screen.getByLabelText('Valor do campo')).toHaveFocus(),
     )
     await user.keyboard('(92) 90000-0000')
     expect(
-      screen.queryByRole('button', { name: 'Telefone' }),
+      screen.queryByRole('button', { name: '+ Telefone' }),
     ).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Criar cliente' }))
 
@@ -256,7 +254,7 @@ describe('ClientsPage', () => {
       (await screen.findAllByRole('button', { name: 'Novo cliente' }))[0],
     )
     await user.type(screen.getByLabelText('Nome do cliente'), 'Ana')
-    await user.click(screen.getByRole('button', { name: 'CPF' }))
+    await user.click(screen.getByRole('button', { name: '+ CPF' }))
     await user.click(screen.getByRole('button', { name: 'Criar cliente' }))
 
     await waitFor(() =>

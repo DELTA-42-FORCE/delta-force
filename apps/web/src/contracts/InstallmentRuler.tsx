@@ -88,9 +88,11 @@ export function InstallmentRuler({
       </ol>
       <ul className="ruler__legend">
         <li className="ruler__key ruler__key--paid">
-          {paidCount === 0
-            ? 'só o sinal pago'
-            : `sinal e ${plural(paidCount, 'paga', 'pagas')}`}
+          {`Sinal de ${formatMoney(contract.deposit_amount_cents)} pago · ${
+            paidCount === 0
+              ? 'nenhuma parcela paga'
+              : plural(paidCount, 'parcela paga', 'parcelas pagas')
+          }`}
         </li>
         {lateCount > 0 && (
           <li className="ruler__key ruler__key--late">

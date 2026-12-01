@@ -80,7 +80,9 @@ describe('InstallmentRuler', () => {
     render(<InstallmentRuler contract={contract()} />)
     expect(screen.getByText('R$ 4.000,00')).toBeVisible()
     expect(screen.getByText(/R\$ 4\.000,00 a receber/)).toBeVisible()
-    expect(screen.getByText('sinal e 1 paga')).toBeVisible()
+    expect(
+      screen.getByText('Sinal de R$ 2.000,00 pago · 1 parcela paga'),
+    ).toBeVisible()
   })
 
   it('não fala em valor a receber num contrato cancelado', () => {

@@ -12,8 +12,7 @@ import { useAuth } from './AuthContext'
 
 type SetupField = 'fullName' | 'email' | 'password' | 'confirmation'
 
-const VALIDATION_MESSAGE =
-  'Revise os campos indicados. O nome deve ter entre 2 e 200 caracteres; use um e-mail válido e uma senha de 12 a 72 caracteres, com no máximo 72 bytes.'
+const VALIDATION_MESSAGE = 'Corrija os campos marcados em vermelho.'
 
 const EMAIL_REJECTED_MESSAGE =
   'Este endereço de e-mail não foi aceito. Use um e-mail de verdade, como nome@provedor.com.br.'
@@ -32,6 +31,27 @@ function isValidEmail(value: string): boolean {
 function isValidPassword(value: string): boolean {
   const passwordBytes = new TextEncoder().encode(value).length
   return value.length >= 12 && value.length <= 72 && passwordBytes <= 72
+}
+
+/** O que está errado em cada campo e como resolver, logo abaixo dele. */
+function fieldMessage(
+  field: SetupField,
+  values: { password: string; emailRejected: boolean },
+): string {
+  switch (field) {
+    case 'fullName':
+      return 'Digite seu nome, com pelo menos 2 letras.'
+    case 'email':
+      return values.emailRejected
+        ? 'Use um e-mail de verdade, como nome@provedor.com.br.'
+        : 'Digite um e-mail completo, como nome@provedor.com.br.'
+    case 'password':
+      return values.password.length < 12
+        ? 'A senha precisa ter pelo menos 12 caracteres.'
+        : 'Senha longa demais: use até 72 caracteres, de preferência sem acentos.'
+    case 'confirmation':
+      return 'As senhas precisam ser iguais.'
+  }
 }
 
 export function SetupPage() {
@@ -178,6 +198,24 @@ export function SetupPage() {
     }
   }
 
+  const emailRejected = error === EMAIL_REJECTED_MESSAGE
+  function FieldError({ field }: { field: SetupField }) {
+    if (!invalidFields[field]) return null
+    return (
+      <p className="field-error" id={`setup-${field}-error`}>
+        {fieldMessage(field, { password, emailRejected })}
+      </p>
+    )
+  }
+  function describedBy(field: SetupField, help?: string): string | undefined {
+    const ids = [
+      help,
+      invalidFields[field] ? `setup-${field}-error` : undefined,
+      invalidFields[field] ? 'setup-validation-error' : undefined,
+    ].filter(Boolean)
+    return ids.length === 0 ? undefined : ids.join(' ')
+  }
+
   return (
     <AuthLayout
       eyebrow="Primeiro acesso"
@@ -186,14 +224,12 @@ export function SetupPage() {
     >
       <form className="auth-form" noValidate onSubmit={handleSubmit}>
         <div className="field">
-          <label htmlFor="full-name">Nome completo</label>
+          <label htmlFor="full-name">Seu nome</label>
           <input
             id="full-name"
             ref={fullNameRef}
             autoComplete="name"
-            aria-describedby={
-              invalidFields.fullName ? 'setup-validation-error' : undefined
-            }
+            aria-describedby={describedBy('fullName')}
             aria-invalid={invalidFields.fullName || undefined}
             minLength={2}
             maxLength={200}
@@ -206,8 +242,9 @@ export function SetupPage() {
                 fullName: value.length < 2 || value.length > 200,
               })
             }}
-            placeholder="Como você quer ser chamado"
+            placeholder="Ex.: Carlos Silva"
           />
+          <FieldError field="fullName" />
         </div>
         <div className="field">
           <label htmlFor="setup-email">E-mail</label>
@@ -216,9 +253,7 @@ export function SetupPage() {
             ref={emailRef}
             type="email"
             autoComplete="username"
-            aria-describedby={
-              invalidFields.email ? 'setup-validation-error' : undefined
-            }
+            aria-describedby={describedBy('email')}
             aria-invalid={invalidFields.email || undefined}
             required
             value={email}
@@ -229,6 +264,7 @@ export function SetupPage() {
             }}
             placeholder="seu@email.com"
           />
+          <FieldError field="email" />
         </div>
         <div className="field">
           <label htmlFor="setup-password">Senha</label>
@@ -237,11 +273,7 @@ export function SetupPage() {
             ref={passwordRef}
             type="password"
             autoComplete="new-password"
-            aria-describedby={
-              invalidFields.password
-                ? 'password-help setup-validation-error'
-                : 'password-help'
-            }
+            aria-describedby={describedBy('password', 'password-help')}
             aria-invalid={invalidFields.password || undefined}
             minLength={12}
             required
@@ -256,9 +288,10 @@ export function SetupPage() {
             }}
             placeholder="Crie uma senha segura"
           />
+          <FieldError field="password" />
           <small id="password-help">
-            Use de 12 a 72 caracteres e no máximo 72 bytes. Acentos podem ocupar
-            mais de um byte.
+            Use pelo menos 12 caracteres. Uma frase fácil de lembrar funciona
+            bem.
           </small>
         </div>
         <div className="field">
@@ -268,9 +301,7 @@ export function SetupPage() {
             ref={confirmationRef}
             type="password"
             autoComplete="new-password"
-            aria-describedby={
-              invalidFields.confirmation ? 'setup-validation-error' : undefined
-            }
+            aria-describedby={describedBy('confirmation')}
             aria-invalid={invalidFields.confirmation || undefined}
             minLength={12}
             required
@@ -282,6 +313,7 @@ export function SetupPage() {
             }}
             placeholder="Digite a mesma senha"
           />
+          <FieldError field="confirmation" />
         </div>
         {error !== null && (
           <p

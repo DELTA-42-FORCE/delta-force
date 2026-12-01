@@ -105,7 +105,7 @@ describe('BackupPage', () => {
     const { getSpy } = renderPage({ available: false })
 
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Este fluxo está disponível no aplicativo Windows.',
+      'O backup só funciona no aplicativo do Windows.',
     )
     expect(getSpy).not.toHaveBeenCalled()
     expect(

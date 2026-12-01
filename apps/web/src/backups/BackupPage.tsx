@@ -256,7 +256,7 @@ export function BackupPage({
       </header>
       {!available ? (
         <div className="unavailable-note">
-          <p role="status">Este fluxo está disponível no aplicativo Windows.</p>
+          <p role="status">O backup só funciona no aplicativo do Windows.</p>
           <p>
             Abra o Delta Force pelo ícone da área de trabalho, conecte o HD
             externo e volte a esta tela para criar ou restaurar uma cópia.

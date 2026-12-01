@@ -41,6 +41,7 @@ export function ClientsPage({
   const [activeQuery, setActiveQuery] = useState<string | null>(initialQuery)
   const [loadSequence, setLoadSequence] = useState(0)
   const [creating, setCreating] = useState(startCreating)
+  const [createName, setCreateName] = useState('')
   const initialRequestRef = useRef<{
     key: string
     request: Promise<ClientFolderPage>
@@ -117,6 +118,7 @@ export function ClientsPage({
 
   function closeCreate() {
     setCreating(false)
+    setCreateName('')
     onCreateClosed()
   }
 
@@ -152,6 +154,7 @@ export function ClientsPage({
         </header>
         <ClientFolderForm
           mode="create"
+          initialName={createName}
           onSubmit={handleCreate}
           onCancel={closeCreate}
         />
@@ -248,14 +251,31 @@ export function ClientsPage({
               </>
             ) : (
               <>
-                <p>Nenhum cliente encontrado para “{activeQuery}”.</p>
-                <button
-                  className="secondary-button compact-button"
-                  type="button"
-                  onClick={clearSearch}
-                >
-                  Limpar busca
-                </button>
+                <p>
+                  <strong>
+                    Nenhum cliente encontrado para “{activeQuery}”.
+                  </strong>
+                </p>
+                <p>Confira a grafia ou busque só pelo primeiro nome.</p>
+                <div className="activity-state__actions">
+                  <button
+                    className="primary-button compact-button"
+                    type="button"
+                    onClick={() => {
+                      setCreateName(activeQuery)
+                      setCreating(true)
+                    }}
+                  >
+                    Cadastrar “{activeQuery}” como cliente
+                  </button>
+                  <button
+                    className="secondary-button compact-button"
+                    type="button"
+                    onClick={clearSearch}
+                  >
+                    Limpar busca
+                  </button>
+                </div>
               </>
             )}
           </div>

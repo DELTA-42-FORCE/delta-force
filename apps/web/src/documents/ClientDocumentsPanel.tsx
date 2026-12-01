@@ -11,7 +11,6 @@ import {
   describeMediaType,
   describeOpenFailure,
   describeStatusUpdateFailure,
-  formatByteSize,
 } from './documentMessages'
 import type {
   ClientDocument,
@@ -20,6 +19,11 @@ import type {
   DocumentCursor,
   DocumentStatus,
 } from './documentsApi'
+import {
+  DOCUMENT_STATUS_LABEL,
+  DOCUMENT_STATUS_STAMP,
+  NO_STATUS_LABEL,
+} from './documentStatus'
 
 interface ClientDocumentsPanelProps {
   folder: ClientFolder
@@ -41,6 +45,8 @@ interface ClientDocumentsPanelProps {
   focusAttach?: boolean
   /** Avisa quem contém o painel que a pasta mudou (contagens, situação). */
   onChanged?: () => void
+  /** Abre a tela de e-mails com este cliente já marcado para receber. */
+  onRequestByEmail?: (status: 'pending' | 'incorrect_incomplete') => void
 }
 
 export function ClientDocumentsPanel({
@@ -54,6 +60,7 @@ export function ClientDocumentsPanel({
   embedded = false,
   focusAttach = false,
   onChanged,
+  onRequestByEmail,
 }: ClientDocumentsPanelProps) {
   const [documents, setDocuments] = useState<ClientDocument[]>([])
   const [nextCursor, setNextCursor] = useState<DocumentCursor | null>(null)
@@ -204,7 +211,7 @@ export function ClientDocumentsPanel({
         ),
       )
       setStatusNotice(
-        `Acompanhamento de "${updated.title ?? updated.original_filename}" atualizado.`,
+        `Situação de "${updated.title ?? updated.original_filename}" atualizada.`,
       )
       onChanged?.()
     } catch (error) {
@@ -295,7 +302,7 @@ export function ClientDocumentsPanel({
               id="document-category"
               value={category}
               onChange={(event) => setCategory(event.target.value)}
-              placeholder="Texto livre — não há lista fixa"
+              placeholder="Ex.: Identidade, Endereço, Contrato"
             />
           </div>
 
@@ -317,7 +324,7 @@ export function ClientDocumentsPanel({
                 disabled={attachState === 'sending'}
                 onClick={() => setFormOpen(false)}
               >
-                Fechar
+                Cancelar
               </button>
             )}
             <button
@@ -325,7 +332,7 @@ export function ClientDocumentsPanel({
               type="submit"
               disabled={attachState === 'sending'}
             >
-              {attachState === 'sending' ? 'Anexando…' : 'Anexar documento'}
+              {attachState === 'sending' ? 'Guardando…' : 'Guardar documento'}
             </button>
           </div>
 
@@ -404,14 +411,26 @@ export function ClientDocumentsPanel({
             <ul className="documents-list">
               {documents.map((item) => {
                 const displayName = item.title ?? item.original_filename
+                const needsAttention =
+                  item.status === 'pending' ||
+                  item.status === 'incorrect_incomplete'
                 return (
-                  <li className="documents-list__item" key={item.id}>
+                  <li
+                    className={`documents-list__item${needsAttention ? ' documents-list__item--attention' : ''}`}
+                    key={item.id}
+                  >
                     <div className="documents-list__info">
-                      <strong>{displayName}</strong>
+                      <span className="documents-list__title">
+                        <strong>{displayName}</strong>
+                        {item.status !== null && (
+                          <span className={`stamp stamp--${item.status}`}>
+                            {DOCUMENT_STATUS_STAMP[item.status]}
+                          </span>
+                        )}
+                      </span>
                       <small>
                         {describeMediaType(item.media_type)} · anexado em{' '}
-                        {formatLocalDate(item.stored_at)} ·{' '}
-                        {formatByteSize(item.byte_size)}
+                        {formatLocalDate(item.stored_at)}
                         {item.category !== null && ` · ${item.category}`}
                       </small>
                       {item.notes !== null && (
@@ -419,16 +438,29 @@ export function ClientDocumentsPanel({
                           {item.notes}
                         </small>
                       )}
+                      {needsAttention && onRequestByEmail !== undefined && (
+                        <button
+                          className="text-button documents-list__request"
+                          type="button"
+                          onClick={() =>
+                            onRequestByEmail(
+                              item.status as 'pending' | 'incorrect_incomplete',
+                            )
+                          }
+                        >
+                          Pedir ao cliente por e-mail
+                        </button>
+                      )}
                     </div>
                     <div className="documents-list__actions">
                       <label className="documents-list__status">
                         <span>
                           {statusUpdatingId === item.id
                             ? 'Salvando…'
-                            : 'Acompanhamento'}
+                            : 'Situação'}
                         </span>
                         <select
-                          aria-label={`Acompanhamento de ${displayName}`}
+                          aria-label={`Situação de ${displayName}`}
                           value={item.status ?? ''}
                           disabled={statusUpdatingId !== null}
                           onChange={(event) =>
@@ -440,13 +472,15 @@ export function ClientDocumentsPanel({
                             )
                           }
                         >
-                          <option value="">Sem acompanhamento</option>
-                          <option value="pending">Pendente</option>
+                          <option value="">{NO_STATUS_LABEL}</option>
                           <option value="received_regular">
-                            Recebido e regular
+                            {DOCUMENT_STATUS_LABEL.received_regular}
+                          </option>
+                          <option value="pending">
+                            {DOCUMENT_STATUS_LABEL.pending}
                           </option>
                           <option value="incorrect_incomplete">
-                            Incorreto ou incompleto
+                            {DOCUMENT_STATUS_LABEL.incorrect_incomplete}
                           </option>
                         </select>
                       </label>
@@ -465,8 +499,8 @@ export function ClientDocumentsPanel({
                         onClick={() => void handleExport(item)}
                       >
                         {exportingId === item.id
-                          ? 'Exportando…'
-                          : 'Exportar cópia'}
+                          ? 'Salvando cópia…'
+                          : 'Salvar cópia'}
                       </button>
                     </div>
                   </li>

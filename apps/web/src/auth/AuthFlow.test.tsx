@@ -94,10 +94,7 @@ describe('owner authentication flow', () => {
     const user = userEvent.setup()
     render(<App />)
 
-    await user.type(
-      await screen.findByLabelText('Nome completo'),
-      'Proprietário',
-    )
+    await user.type(await screen.findByLabelText('Seu nome'), 'Proprietário')
     await user.type(
       screen.getByLabelText('E-mail'),
       'proprietario@deltaforce.internal',
@@ -128,10 +125,7 @@ describe('owner authentication flow', () => {
     const user = userEvent.setup()
     render(<App />)
 
-    await user.type(
-      await screen.findByLabelText('Nome completo'),
-      'Proprietário',
-    )
+    await user.type(await screen.findByLabelText('Seu nome'), 'Proprietário')
     await user.type(screen.getByLabelText('E-mail'), 'teste@example.com')
     await user.type(screen.getByLabelText('Senha'), 'senha-segura-123')
     await user.type(
@@ -143,19 +137,18 @@ describe('owner authentication flow', () => {
     )
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Revise os campos indicados. O nome deve ter entre 2 e 200 caracteres; use um e-mail válido e uma senha de 12 a 72 caracteres, com no máximo 72 bytes.',
+      'Corrija os campos marcados em vermelho.',
     )
     expect(screen.getByRole('alert')).not.toHaveTextContent(
       'technical validation detail',
     )
-    expect(screen.getByLabelText('Nome completo')).toHaveAttribute(
+    expect(screen.getByLabelText('Seu nome')).toHaveAttribute(
       'aria-invalid',
       'true',
     )
-    expect(screen.getByLabelText('E-mail')).toHaveAttribute(
-      'aria-describedby',
-      'setup-validation-error',
-    )
+    expect(
+      screen.getByLabelText('E-mail').getAttribute('aria-describedby'),
+    ).toContain('setup-validation-error')
   })
 
   it('points to the e-mail when only the e-mail is rejected', async () => {
@@ -166,10 +159,7 @@ describe('owner authentication flow', () => {
     const user = userEvent.setup()
     render(<App />)
 
-    await user.type(
-      await screen.findByLabelText('Nome completo'),
-      'Proprietário',
-    )
+    await user.type(await screen.findByLabelText('Seu nome'), 'Proprietário')
     await user.type(screen.getByLabelText('E-mail'), 'teste@exemplo.test')
     await user.type(screen.getByLabelText('Senha'), 'senha-segura-123')
     await user.type(
@@ -190,7 +180,7 @@ describe('owner authentication flow', () => {
       'true',
     )
     expect(screen.getByLabelText('E-mail')).toHaveFocus()
-    expect(screen.getByLabelText('Nome completo')).not.toHaveAttribute(
+    expect(screen.getByLabelText('Seu nome')).not.toHaveAttribute(
       'aria-invalid',
     )
     expect(screen.getByLabelText('Senha')).not.toHaveAttribute('aria-invalid')
@@ -202,7 +192,7 @@ describe('owner authentication flow', () => {
     const user = userEvent.setup()
     render(<App />)
 
-    await user.type(await screen.findByLabelText('Nome completo'), 'Dono local')
+    await user.type(await screen.findByLabelText('Seu nome'), 'Dono local')
     await user.type(screen.getByLabelText('E-mail'), 'email-invalido')
     await user.type(screen.getByLabelText('Senha'), 'á'.repeat(40))
     await user.type(screen.getByLabelText('Confirmar senha'), 'á'.repeat(40))
@@ -215,8 +205,17 @@ describe('owner authentication flow', () => {
 
     expect(setupSpy).not.toHaveBeenCalled()
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      /senha de 12 a 72 caracteres, com no máximo 72 bytes/,
+      'Corrija os campos marcados em vermelho.',
     )
+    // Cada campo diz o que está errado e como resolver, logo abaixo dele.
+    expect(
+      screen.getByText(
+        'Senha longa demais: use até 72 caracteres, de preferência sem acentos.',
+      ),
+    ).toBeVisible()
+    expect(
+      screen.getByText('Digite um e-mail completo, como nome@provedor.com.br.'),
+    ).toBeVisible()
     expect(screen.getByLabelText('E-mail')).toHaveAttribute(
       'aria-invalid',
       'true',
@@ -234,7 +233,7 @@ describe('owner authentication flow', () => {
     const user = userEvent.setup()
     render(<App />)
 
-    const fullNameInput = await screen.findByLabelText('Nome completo')
+    const fullNameInput = await screen.findByLabelText('Seu nome')
     const emailInput = screen.getByLabelText('E-mail')
     const passwordInput = screen.getByLabelText('Senha')
 
@@ -254,7 +253,7 @@ describe('owner authentication flow', () => {
     expect(emailInput).toHaveAttribute('aria-invalid', 'true')
     expect(passwordInput).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Revise os campos indicados.',
+      'Corrija os campos marcados em vermelho.',
     )
 
     await user.type(emailInput, 'dono@example.com')
@@ -274,10 +273,9 @@ describe('owner authentication flow', () => {
 
     expect(emailInput).toHaveAttribute('aria-invalid', 'true')
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Revise os campos indicados.',
+      'Corrija os campos marcados em vermelho.',
     )
-    expect(emailInput).toHaveAttribute(
-      'aria-describedby',
+    expect(emailInput.getAttribute('aria-describedby')).toContain(
       'setup-validation-error',
     )
   })
@@ -370,7 +368,7 @@ describe('owner authentication flow', () => {
     expect(
       await screen.findByRole('heading', { name: 'E-mails' }),
     ).toBeVisible()
-    expect(await screen.findByText('Configure o remetente')).toBeVisible()
+    expect(await screen.findByText('Falta o e-mail de envio')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Revisar envio' })).toBeDisabled()
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(6))
     expect(fetch).toHaveBeenCalledWith(

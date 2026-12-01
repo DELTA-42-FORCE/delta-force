@@ -9,6 +9,7 @@ import {
 
 import type { ClientContract } from '../contracts/contractsApi'
 import { InstallmentRuler } from '../contracts/InstallmentRuler'
+import { DOCUMENT_STATUS_STAMP } from '../documents/documentStatus'
 import type {
   ClientDocument,
   ClientDocumentPage,
@@ -63,9 +64,15 @@ interface ClientFolderPageProps {
 }
 
 const STATUS_STAMP: Record<string, { label: string; tone: string }> = {
-  pending: { label: 'Pendente', tone: 'pending' },
-  incorrect_incomplete: { label: 'Incorreto', tone: 'incorrect_incomplete' },
-  received_regular: { label: 'Recebido', tone: 'received_regular' },
+  pending: { label: DOCUMENT_STATUS_STAMP.pending, tone: 'pending' },
+  incorrect_incomplete: {
+    label: DOCUMENT_STATUS_STAMP.incorrect_incomplete,
+    tone: 'incorrect_incomplete',
+  },
+  received_regular: {
+    label: DOCUMENT_STATUS_STAMP.received_regular,
+    tone: 'received_regular',
+  },
 }
 
 function documentName(document: ClientDocument): string {
@@ -625,7 +632,16 @@ export function ClientFolderPage({
         <div className="folder-head__label">
           <div className="folder-head__title">
             <h1 id="folder-title">{name}</h1>
-            {overdue && <span className="stamp stamp--bad">Em atraso</span>}
+            {overdue && (
+              <button
+                className="overdue-link"
+                type="button"
+                onClick={() => selectTab('contracts')}
+              >
+                <span className="stamp stamp--bad">Em atraso</span>
+                <span>ver parcelas</span>
+              </button>
+            )}
           </div>
           {meta !== null && <p className="folder-head__meta">{meta}</p>}
         </div>
@@ -637,7 +653,7 @@ export function ClientFolderPage({
             onClick={() => void handleExport()}
           >
             <Icon name="download" size={16} />
-            {exporting ? 'Gerando ficha…' : 'Ficha PDF'}
+            {exporting ? 'Gerando ficha…' : 'Baixar ficha em PDF'}
           </button>
           <button
             className="primary-button"

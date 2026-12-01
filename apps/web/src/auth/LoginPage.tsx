@@ -10,6 +10,7 @@ export function LoginPage({ notice }: { notice?: string | null }) {
   const [password, setPassword] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [capsLock, setCapsLock] = useState(false)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -20,7 +21,7 @@ export function LoginPage({ notice }: { notice?: string | null }) {
     } catch (submitError) {
       setError(
         submitError instanceof ApiError && submitError.status === 401
-          ? 'E-mail ou senha inválidos.'
+          ? 'E-mail ou senha não conferem. Confira se o Caps Lock está desligado e tente de novo.'
           : 'Não foi possível entrar agora. Tente novamente.',
       )
     } finally {
@@ -31,8 +32,8 @@ export function LoginPage({ notice }: { notice?: string | null }) {
   return (
     <AuthLayout
       eyebrow="Acesso do proprietário"
-      title="Bem-vindo de volta"
-      description="Entre para acessar o CRM neste computador."
+      title="Entrar no Delta Force"
+      description="Use o e-mail e a senha criados no primeiro acesso."
     >
       {notice != null && (
         <p className="feedback feedback--warning" role="alert">
@@ -62,8 +63,16 @@ export function LoginPage({ notice }: { notice?: string | null }) {
             required
             value={password}
             onChange={(event) => setPassword(event.target.value)}
+            onKeyUp={(event) => setCapsLock(event.getModifierState('CapsLock'))}
+            onBlur={() => setCapsLock(false)}
             placeholder="Digite sua senha"
+            aria-describedby={capsLock ? 'caps-lock-warning' : undefined}
           />
+          {capsLock && (
+            <p className="field-warning" id="caps-lock-warning" role="status">
+              Caps Lock ligado: as letras estão saindo maiúsculas.
+            </p>
+          )}
         </div>
         {error !== null && (
           <p className="feedback feedback--error" role="alert">
@@ -77,7 +86,7 @@ export function LoginPage({ notice }: { notice?: string | null }) {
         >
           {isSubmitting ? 'Entrando…' : 'Entrar'}
         </button>
-        <p className="privacy-note">A sessão fica somente neste aplicativo.</p>
+        <p className="privacy-note">Seu acesso fica só neste computador.</p>
       </form>
     </AuthLayout>
   )

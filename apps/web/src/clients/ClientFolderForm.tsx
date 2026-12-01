@@ -22,6 +22,8 @@ interface ClientFolderFormProps {
   mode: 'create' | 'edit'
   embedded?: boolean
   initialFolder?: ClientFolder
+  /** Nome já digitado em outra tela (por exemplo, numa busca sem resultado). */
+  initialName?: string
   onSubmit: (input: {
     display_name: string
     email: string | null
@@ -41,11 +43,12 @@ export function ClientFolderForm({
   mode,
   embedded = false,
   initialFolder,
+  initialName = '',
   onSubmit,
   onCancel,
 }: ClientFolderFormProps) {
   const [displayName, setDisplayName] = useState(
-    initialFolder?.display_name ?? '',
+    initialFolder?.display_name ?? initialName,
   )
   const [email, setEmail] = useState(initialFolder?.email ?? '')
   const [entries, setEntries] = useState<ProfileEntry[]>(
@@ -92,13 +95,13 @@ export function ClientFolderForm({
     setEmailError(null)
     setNameError(null)
     if (displayName.trim() === '') {
-      setNameError('Informe um nome para identificar a pasta.')
+      setNameError('Digite o nome do cliente.')
       nameInputRef.current?.focus()
       return
     }
     if (email.trim() && emailInputRef.current?.validity.typeMismatch) {
       setEmailError(
-        'Informe um endereço de e-mail válido ou deixe o campo vazio.',
+        'Digite um e-mail completo, como nome@provedor.com.br, ou deixe em branco.',
       )
       emailInputRef.current.focus()
       return
@@ -152,7 +155,7 @@ export function ClientFolderForm({
           }
         />
         {nameError !== null ? (
-          <p id="client-name-error" className="feedback feedback--error">
+          <p id="client-name-error" className="field-error">
             {nameError}
           </p>
         ) : (
@@ -183,7 +186,7 @@ export function ClientFolderForm({
           }
         />
         {emailError !== null && (
-          <p id="client-email-error" className="feedback feedback--error">
+          <p id="client-email-error" className="field-error">
             {emailError}
           </p>
         )}
@@ -192,27 +195,22 @@ export function ClientFolderForm({
       <div className="client-folder-form__profile">
         <div className="client-folder-form__profile-heading">
           <span>Outros dados (opcional)</span>
-          <button
-            className="text-button"
-            type="button"
-            onClick={() => addEntry()}
-          >
-            + Adicionar campo
+        </div>
+        <div className="chip-row" aria-label="Adicionar dados">
+          <span>Adicionar:</span>
+          {suggestions.map((field) => (
+            <button key={field} type="button" onClick={() => addEntry(field)}>
+              + {field}
+            </button>
+          ))}
+          <button type="button" onClick={() => addEntry()}>
+            + Outro dado
           </button>
         </div>
-        {suggestions.length > 0 && (
-          <div className="chip-row" aria-label="Atalhos de campos">
-            <span>Atalhos:</span>
-            {suggestions.map((field) => (
-              <button key={field} type="button" onClick={() => addEntry(field)}>
-                {field}
-              </button>
-            ))}
-          </div>
-        )}
         {entries.map((entry, index) => (
           <div className="client-folder-form__profile-row" key={index}>
             <input
+              className="profile-key"
               aria-label="Nome do campo"
               value={entry.key}
               onChange={(event) =>
@@ -233,7 +231,7 @@ export function ClientFolderForm({
               className="text-button"
               type="button"
               onClick={() => removeEntry(index)}
-              aria-label="Remover campo"
+              aria-label={`Remover ${entry.key.trim() || 'campo'}`}
             >
               Remover
             </button>

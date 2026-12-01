@@ -158,7 +158,7 @@ export function LegacyImportPanel({
     <section className="import-panel" aria-labelledby="import-title">
       <header className="section-heading">
         <div>
-          <h1 id="import-title">Importar arquivos antigos</h1>
+          <h1 id="import-title">Importar pastas antigas</h1>
           <p>
             Escolha a pasta onde ficam as pastas dos clientes neste computador.
             Primeiro você vê uma prévia, que não grava nada; ao confirmar, o
@@ -214,8 +214,15 @@ export function LegacyImportPanel({
           type="submit"
           disabled={sourcePath.trim() === '' || busy}
         >
-          {phase === 'previewing' ? 'Analisando…' : 'Pré-visualizar'}
+          {phase === 'previewing' ? 'Analisando…' : 'Ver o que será importado'}
         </button>
+        {sourcePath.trim() === '' && !busy && (
+          <small className="import-form__hint">
+            {pickFolder !== undefined
+              ? 'Clique em “Escolher pasta…” para começar. Nada é gravado antes da sua confirmação.'
+              : 'Digite o caminho da pasta para começar. Nada é gravado antes da sua confirmação.'}
+          </small>
+        )}
       </form>
 
       {error !== null && (

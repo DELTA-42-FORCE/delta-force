@@ -230,11 +230,45 @@ textarea:focus {
   box-shadow: 0 0 0 3px rgb(47 95 179 / 18%);
 }
 
+/* Campo com erro continua vermelho mesmo com o cursor dentro dele. */
 input[aria-invalid='true'],
 textarea[aria-invalid='true'],
-select[aria-invalid='true'] {
+select[aria-invalid='true'],
+input:not(
+    [type='checkbox'],
+    [type='radio'],
+    [type='file']
+  )[aria-invalid='true']:focus,
+textarea[aria-invalid='true']:focus,
+select[aria-invalid='true']:focus {
   border-color: var(--bad);
-  box-shadow: 0 0 0 3px rgb(158 49 39 / 12%);
+  box-shadow: 0 0 0 3px rgb(158 49 39 / 14%);
+}
+
+/* Erro de um campo: texto vermelho logo abaixo dele, dizendo como resolver. */
+.field-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+  margin-top: 0.1rem;
+  color: var(--bad);
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.field-warning {
+  margin-top: 0.1rem;
+  color: var(--warn);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.field-error::before {
+  flex: none;
+  margin-top: 0.05rem;
+  content: '⚠';
+  font-weight: 400;
 }
 
 input:disabled,
@@ -247,8 +281,8 @@ textarea:disabled {
 
 input[type='checkbox'],
 input[type='radio'] {
-  width: 1.05rem;
-  height: 1.05rem;
+  width: 1.2rem;
+  height: 1.2rem;
   margin: 0;
   flex: none;
   cursor: pointer;
@@ -498,7 +532,7 @@ p[role='alert']:not([class]) {
   border: 1.5px solid currentColor;
   border-radius: var(--radius-tag);
   font-family: var(--font-stamp);
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   font-weight: 700;
   letter-spacing: 0.05em;
   line-height: 1.5;
@@ -1079,6 +1113,7 @@ p[role='alert']:not([class]) {
 }
 
 .breadcrumb button {
+  min-height: 1.75rem;
   padding: 0;
   color: var(--blue);
   background: none;
@@ -1487,7 +1522,7 @@ button.home-figure {
   position: absolute;
   right: 0;
   color: var(--ink-3);
-  font-size: 0.76rem;
+  font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   transform: translateY(50%);
@@ -1578,7 +1613,7 @@ button.home-figure {
   left: 50%;
   margin-bottom: 0.3rem;
   color: var(--ink-2);
-  font-size: 0.76rem;
+  font-size: 0.8rem;
   font-weight: 600;
   white-space: nowrap;
   transform: translateX(-50%);
@@ -1595,13 +1630,13 @@ button.home-figure {
 
 .month-col__label small {
   color: #2c55a8;
-  font-size: 0.72rem;
+  font-size: 0.76rem;
   font-weight: 600;
 }
 
 .month-col--current .month-col__value {
   color: var(--ink);
-  font-size: 0.82rem;
+  font-size: 0.86rem;
   font-weight: 700;
 }
 
@@ -1687,7 +1722,7 @@ button.home-figure {
 .chart-table thead th {
   color: var(--ink-2);
   font-family: var(--font-stamp);
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1904,7 +1939,7 @@ button.home-figure {
   background: var(--manila);
   border: 1px solid var(--manila-edge);
   border-radius: 2px 6px 6px 6px;
-  font-size: 0.76rem;
+  font-size: 0.82rem;
   font-weight: 700;
   letter-spacing: 0.05em;
   line-height: 1;
@@ -1940,7 +1975,7 @@ button.home-figure {
   color: #fff;
   background: var(--blue);
   font-family: var(--font-stamp);
-  font-size: 0.66rem;
+  font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -2262,7 +2297,7 @@ button.home-figure {
 .clients-table__head,
 .contract-installment--head {
   font-family: var(--font-stamp);
-  font-size: 0.78rem;
+  font-size: 0.82rem;
   font-weight: 600;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -2285,6 +2320,21 @@ button.home-figure {
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+/* Foco do teclado dentro da tabela: contorno inteiro e fundo manila, sem
+   ser cortado pela borda arredondada da tabela. */
+.clients-list__item:focus-visible {
+  background: #fbf3dd;
+  outline: 2px solid var(--focus);
+  outline-offset: -3px;
+}
+
+.activity-state__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
 }
 
 .clients-list > li:first-child .clients-list__item {
@@ -2922,7 +2972,7 @@ button.home-figure {
   color: #fff;
   background: var(--chart-paid);
   font-family: var(--font-stamp);
-  font-size: 0.72rem;
+  font-size: 0.76rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -3296,6 +3346,18 @@ button.home-figure {
   border-color: var(--blue);
 }
 
+/* Nome do campo extra: parece rótulo, mas continua editável. */
+.client-folder-form__profile-row input.profile-key {
+  color: var(--ink-2);
+  background: transparent;
+  border-color: transparent;
+  font-weight: 600;
+}
+
+.client-folder-form__profile-row input.profile-key:hover {
+  border-color: var(--rule);
+}
+
 .sender-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3651,6 +3713,7 @@ button.home-figure {
 
 .sender-advanced > summary {
   margin-bottom: 0.75rem;
+  padding-block: 0.3rem;
   color: var(--ink);
   font-size: 0.93rem;
   font-weight: 600;
@@ -3757,7 +3820,7 @@ input[type='date']::-webkit-datetime-edit-day-field {
   border: 1.5px solid currentColor;
   border-radius: var(--radius-tag);
   font-family: var(--font-stamp);
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   font-weight: 700;
   letter-spacing: 0.05em;
   line-height: 1.5;

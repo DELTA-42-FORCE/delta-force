@@ -259,7 +259,7 @@ describe('ClientFolderPage', () => {
     render(<Harness exportProfile={exportProfile} />)
     await screen.findByText('(92) 90000-0000')
 
-    const button = screen.getByRole('button', { name: 'Ficha PDF' })
+    const button = screen.getByRole('button', { name: 'Baixar ficha em PDF' })
     await user.dblClick(button)
 
     expect(exportProfile).toHaveBeenCalledOnce()
@@ -270,7 +270,9 @@ describe('ClientFolderPage', () => {
 
     pending.resolve({ blob: new Blob(['%PDF']), filename: 'ficha.pdf' })
     await waitFor(() => expect(saveDownloadedFile).toHaveBeenCalledOnce())
-    expect(screen.getByRole('button', { name: 'Ficha PDF' })).toBeEnabled()
+    expect(
+      screen.getByRole('button', { name: 'Baixar ficha em PDF' }),
+    ).toBeEnabled()
   })
 
   it('explains when the profile PDF cannot be generated', async () => {
@@ -281,7 +283,9 @@ describe('ClientFolderPage', () => {
     render(<Harness exportProfile={exportProfile} />)
     await screen.findByText('(92) 90000-0000')
 
-    await user.click(screen.getByRole('button', { name: 'Ficha PDF' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Baixar ficha em PDF' }),
+    )
 
     expect(await screen.findByRole('alert')).toBeVisible()
     expect(saveDownloadedFile).not.toHaveBeenCalled()

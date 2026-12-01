@@ -95,7 +95,9 @@ async function fillAndPreview(
   )
   const user = userEvent.setup()
   await user.type(screen.getByLabelText('Pasta de origem'), SOURCE)
-  await user.click(screen.getByRole('button', { name: 'Pré-visualizar' }))
+  await user.click(
+    screen.getByRole('button', { name: 'Ver o que será importado' }),
+  )
   return { user, previewImport, runImport, onBack }
 }
 
@@ -194,7 +196,9 @@ describe('LegacyImportPanel', () => {
     const user = userEvent.setup()
     const field = screen.getByLabelText('Pasta de origem')
     await user.type(field, SOURCE)
-    await user.click(screen.getByRole('button', { name: 'Pré-visualizar' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Ver o que será importado' }),
+    )
 
     // Durante a prévia o campo e a navegação ficam travados: a pasta não muda.
     expect(field).toBeDisabled()
@@ -234,7 +238,9 @@ describe('LegacyImportPanel', () => {
     await user.click(screen.getByRole('button', { name: 'Escolher pasta…' }))
     expect(field).toHaveValue('D:\\Acervo\\Legado')
 
-    await user.click(screen.getByRole('button', { name: 'Pré-visualizar' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Ver o que será importado' }),
+    )
     await screen.findByText('Prévia — nada foi importado ainda')
     expect(previewImport).toHaveBeenCalledWith('D:\\Acervo\\Legado')
   })
@@ -257,7 +263,9 @@ describe('LegacyImportPanel', () => {
     })
 
     await user.click(pickerButton)
-    await user.click(screen.getByRole('button', { name: 'Pré-visualizar' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Ver o que será importado' }),
+    )
 
     expect(backButton).toBeDisabled()
     expect(pickerButton).toBeDisabled()
@@ -298,7 +306,9 @@ describe('LegacyImportPanel', () => {
     const user = userEvent.setup()
     const field = screen.getByLabelText('Pasta de origem')
     await user.type(field, SOURCE)
-    await user.click(screen.getByRole('button', { name: 'Pré-visualizar' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Ver o que será importado' }),
+    )
     await screen.findByText('Prévia — nada foi importado ainda')
 
     await user.click(screen.getByRole('button', { name: 'Importar acervo' }))

@@ -151,9 +151,7 @@ describe('ClientDocumentsPanel', () => {
     })
 
     expect(await screen.findByText('Contrato')).toBeVisible()
-    expect(
-      screen.getByText(/PDF · anexado em .* · 2,0 KB · contratos/),
-    ).toBeVisible()
+    expect(screen.getByText(/PDF · anexado em .* · contratos/)).toBeVisible()
   })
 
   it('updates and removes the optional document tracking status', async () => {
@@ -170,7 +168,7 @@ describe('ClientDocumentsPanel', () => {
     })
 
     const statusSelect = await screen.findByRole('combobox', {
-      name: 'Acompanhamento de contrato.pdf',
+      name: 'Situação de contrato.pdf',
     })
     expect(statusSelect).toHaveValue('')
 
@@ -197,7 +195,7 @@ describe('ClientDocumentsPanel', () => {
     })
 
     const statusSelect = await screen.findByRole('combobox', {
-      name: 'Acompanhamento de contrato.pdf',
+      name: 'Situação de contrato.pdf',
     })
     await user.selectOptions(statusSelect, 'incorrect_incomplete')
 
@@ -220,7 +218,7 @@ describe('ClientDocumentsPanel', () => {
     await screen.findByText('Nenhum documento anexado a esta pasta ainda.')
     await user.upload(screen.getByLabelText('Arquivo (PDF ou JPEG)'), pdfFile())
     await user.type(screen.getByLabelText('Título (opcional)'), 'Contrato')
-    await user.click(screen.getByRole('button', { name: 'Anexar documento' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar documento' }))
 
     await waitFor(() => expect(attachDocument).toHaveBeenCalledTimes(1))
     expect(attachDocument.mock.calls[0][0].annotations).toEqual({
@@ -240,7 +238,7 @@ describe('ClientDocumentsPanel', () => {
     renderPanel({ attachDocument })
 
     await screen.findByText('Nenhum documento anexado a esta pasta ainda.')
-    await user.click(screen.getByRole('button', { name: 'Anexar documento' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar documento' }))
 
     expect(
       await screen.findByText('Escolha um arquivo PDF ou JPEG para anexar.'),
@@ -262,7 +260,7 @@ describe('ClientDocumentsPanel', () => {
       screen.getByLabelText('Arquivo (PDF ou JPEG)'),
       pdfFile('planilha.pdf'),
     )
-    await user.click(screen.getByRole('button', { name: 'Anexar documento' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar documento' }))
 
     expect(
       await screen.findByText(/o conteúdo não é um PDF ou JPEG íntegro/),
@@ -278,7 +276,7 @@ describe('ClientDocumentsPanel', () => {
 
     await screen.findByText('Nenhum documento anexado a esta pasta ainda.')
     await user.upload(screen.getByLabelText('Arquivo (PDF ou JPEG)'), pdfFile())
-    await user.click(screen.getByRole('button', { name: 'Anexar documento' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar documento' }))
 
     expect(
       await screen.findByText(/Não há espaço livre suficiente/),
@@ -297,7 +295,7 @@ describe('ClientDocumentsPanel', () => {
     })
 
     await screen.findByText('contrato.pdf')
-    await user.click(screen.getByRole('button', { name: 'Exportar cópia' }))
+    await user.click(screen.getByRole('button', { name: 'Salvar cópia' }))
 
     await waitFor(() => expect(exportDocument).toHaveBeenCalledTimes(1))
     expect(URL.createObjectURL).toHaveBeenCalled()
@@ -366,7 +364,7 @@ describe('ClientDocumentsPanel', () => {
     })
 
     await screen.findByText('contrato.pdf')
-    await user.click(screen.getByRole('button', { name: 'Exportar cópia' }))
+    await user.click(screen.getByRole('button', { name: 'Salvar cópia' }))
 
     expect(
       await screen.findByText(/não pôde ser lido no armazenamento local/),
