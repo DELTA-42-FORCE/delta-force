@@ -9,7 +9,7 @@ interface MonthlyInstallmentsChartProps {
 
 const PARTS = [
   { key: 'paid_cents', tone: 'paid', label: 'Pagas' },
-  { key: 'overdue_cents', tone: 'late', label: 'Vencidas' },
+  { key: 'overdue_cents', tone: 'late', label: 'Em atraso' },
   { key: 'upcoming_cents', tone: 'due', label: 'A vencer' },
 ] as const
 
@@ -26,7 +26,8 @@ function niceScale(max: number): { top: number; step: number } {
     [1, 2, 2.5, 5, 10]
       .map((factor) => factor * power)
       .find((s) => s >= rough) ?? 10 * power
-  return { top: Math.ceil(max / step) * step, step }
+  // Folga acima da coluna mais alta, para o rótulo do valor não bater na legenda.
+  return { top: Math.ceil((max * 1.12) / step) * step, step }
 }
 
 function describeMonth(month: MonthlyInstallments): string {
@@ -59,16 +60,16 @@ export function MonthlyInstallmentsChart({
 
   const finding =
     current === undefined || totalOf(current) === 0
-      ? `Nenhuma parcela vence em ${currentName}.`
-      : `Em ${currentName} vencem ${formatMoney(totalOf(current))}${
+      ? `Nenhuma parcela em ${currentName}.`
+      : `Parcelas de ${currentName}: ${formatMoney(totalOf(current))}${
           current.paid_cents > 0
             ? `, ${formatMoney(current.paid_cents)} já pagos`
             : ''
         }.`
   const overdueNote =
     overdueAmountCents > 0
-      ? `${formatMoney(overdueAmountCents)} vencidos esperam pagamento.`
-      : 'Nenhuma parcela vencida sem pagamento.'
+      ? `${formatMoney(overdueAmountCents)} em atraso esperam pagamento.`
+      : 'Nenhuma parcela em atraso.'
 
   return (
     <section className="card chart-card" aria-labelledby="monthly-title">
@@ -137,7 +138,7 @@ export function MonthlyInstallmentsChart({
                     aria-label={describeMonth(month)}
                   >
                     <span className="month-col__plot">
-                      {isCurrent && total > 0 && (
+                      {total > 0 && (
                         <span
                           className="month-col__value"
                           style={{ bottom: `${(total / top) * 100}%` }}

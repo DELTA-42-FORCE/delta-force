@@ -19,11 +19,21 @@ export function DocumentsMix({
   untracked,
   onOpenClients,
 }: DocumentsMixProps) {
-  const parts = [
+  const parts: {
+    tone: string
+    label: string
+    hint?: string
+    value: number
+  }[] = [
     { tone: 'paid', label: 'Recebidos em ordem', value: received },
     { tone: 'pending', label: 'Pendentes', value: pending },
     { tone: 'late', label: 'Incorretos ou incompletos', value: incorrect },
-    { tone: 'none', label: 'Sem acompanhamento', value: untracked },
+    {
+      tone: 'none',
+      label: 'Sem acompanhamento',
+      hint: 'nenhuma situação marcada',
+      value: untracked,
+    },
   ]
   const total = parts.reduce((sum, part) => sum + part.value, 0)
   const toSolve = pending + incorrect
@@ -75,10 +85,7 @@ export function DocumentsMix({
                   key={part.tone}
                   className={`mix-bar__part mix-bar__part--${part.tone}`}
                   style={{ flexGrow: part.value }}
-                >
-                  {part.value / total >= 0.14 &&
-                    formatPercent(part.value / total)}
-                </span>
+                />
               ))}
           </div>
           <ul className="mix-legend">
@@ -87,8 +94,14 @@ export function DocumentsMix({
                 key={part.tone}
                 className={`chart-key chart-key--${part.tone}`}
               >
-                <span>{part.label}</span>
+                <span>
+                  {part.label}
+                  {part.hint !== undefined && <small> ({part.hint})</small>}
+                </span>
                 <strong>{part.value.toLocaleString('pt-BR')}</strong>
+                <small className="mix-legend__share">
+                  {formatPercent(part.value / total)}
+                </small>
               </li>
             ))}
           </ul>

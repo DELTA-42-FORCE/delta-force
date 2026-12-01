@@ -391,7 +391,7 @@ export function ContractsPanel({
                         installment.id !== nextOpenId(contract) &&
                         expandedPayment !== installment.id ? (
                         <span className="payment-pending">
-                          {situation === 'late' ? 'Vencida' : 'Em aberto'} ·{' '}
+                          {situation === 'late' ? 'Em atraso' : 'Em aberto'} ·{' '}
                           <button
                             className="text-button"
                             type="button"

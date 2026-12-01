@@ -39,24 +39,6 @@ function MoneyFigure({ cents }: { cents: number }) {
   )
 }
 
-const UNIT_LIMIT = 12
-
-/** Uma casinha por parcela atrasada, como na régua da pasta; o resto vira "+N". */
-function UnitBlocks({ count }: { count: number }) {
-  if (count <= 0) return null
-  const shown = Math.min(count, UNIT_LIMIT)
-  return (
-    <span className="unit-blocks" aria-hidden="true">
-      {Array.from({ length: shown }, (_, index) => (
-        <span key={index} className="unit-blocks__cell" />
-      ))}
-      {count > shown && (
-        <span className="unit-blocks__more">+{count - shown}</span>
-      )}
-    </span>
-  )
-}
-
 function attentionDetail(item: AttentionClient): string {
   const parts: string[] = []
   if (item.overdue_installments > 0) {
@@ -65,7 +47,7 @@ function attentionDetail(item: AttentionClient): string {
         ? ''
         : ` desde ${formatCivilDayMonth(item.oldest_overdue_due_date)}`
     parts.push(
-      `${plural(item.overdue_installments, 'parcela vencida', 'parcelas vencidas')}${since}`,
+      `${plural(item.overdue_installments, 'parcela em atraso', 'parcelas em atraso')}${since}`,
     )
   }
   // Os dois tipos de documento juntos numa frase só, para a linha não crescer.
@@ -220,7 +202,10 @@ export function HomePage({
                 {overview.clients_total.toLocaleString('pt-BR')}
               </span>
               <span className="home-figure__note">
-                {overview.clients_new_this_month > 0 ? (
+                {/* "Novos no mês" só quando há pastas de antes: no primeiro mês
+                    de uso todas seriam novas e o número não diria nada. */}
+                {overview.clients_new_this_month > 0 &&
+                overview.clients_new_this_month < overview.clients_total ? (
                   <span className="figure-delta">
                     +
                     {plural(
@@ -230,7 +215,7 @@ export function HomePage({
                     )}
                   </span>
                 ) : (
-                  'nenhum novo este mês'
+                  'pastas neste computador'
                 )}
               </span>
             </button>
@@ -286,16 +271,15 @@ export function HomePage({
                 >
                   <Icon name="alert" size={16} />
                 </span>
-                Parcelas em atraso
+                Em atraso
               </span>
               <span className="home-figure__value">
-                {overview.overdue_installments.toLocaleString('pt-BR')}
+                <MoneyFigure cents={overview.overdue_amount_cents} />
               </span>
-              <UnitBlocks count={overview.overdue_installments} />
               <span className="home-figure__note">
                 {overview.overdue_installments === 0
                   ? 'tudo em dia'
-                  : `${formatMoney(overview.overdue_amount_cents)} de ${plural(overview.overdue_clients, 'cliente', 'clientes')}`}
+                  : `${plural(overview.overdue_installments, 'parcela', 'parcelas')} de ${plural(overview.overdue_clients, 'cliente', 'clientes')}`}
               </span>
             </div>
             <div className="home-figure home-figure--money">
@@ -311,24 +295,18 @@ export function HomePage({
               <span className="home-figure__value">
                 <MoneyFigure cents={overview.receivable_amount_cents} />
               </span>
-              {overview.contracted_amount_cents > 0 ? (
+              {overview.receivable_amount_cents > 0 ? (
                 <>
-                  {/* O contrato inteiro numa barra: o que entrou, o que
-                      venceu sem pagamento e o que ainda vai vencer. */}
                   <Meter
                     parts={[
-                      { tone: 'ok', value: overview.received_amount_cents },
                       { tone: 'bad', value: overview.overdue_amount_cents },
                       { tone: 'due', value: upcomingCents },
                     ]}
                   />
-                  <span className="home-figure__note meter-keys meter-keys--stack">
-                    <span className="meter-key meter-key--ok">
-                      {formatMoney(overview.received_amount_cents)} recebidos
-                    </span>
+                  <span className="home-figure__note meter-keys">
                     {overview.overdue_amount_cents > 0 && (
                       <span className="meter-key meter-key--bad">
-                        {formatMoney(overview.overdue_amount_cents)} vencidos
+                        {formatMoney(overview.overdue_amount_cents)} em atraso
                       </span>
                     )}
                     <span className="meter-key meter-key--due">
@@ -337,7 +315,17 @@ export function HomePage({
                   </span>
                 </>
               ) : (
-                <span className="home-figure__note">nenhum contrato ativo</span>
+                <span className="home-figure__note">
+                  {overview.contracts_active === 0
+                    ? 'nenhum contrato ativo'
+                    : 'nada a receber'}
+                </span>
+              )}
+              {overview.contracted_amount_cents > 0 && (
+                <span className="home-figure__extra">
+                  Já recebido: {formatMoney(overview.received_amount_cents)} de{' '}
+                  {formatMoney(overview.contracted_amount_cents)}
+                </span>
               )}
             </div>
           </div>
@@ -348,63 +336,63 @@ export function HomePage({
               asOf={overview.as_of}
               overdueAmountCents={overview.overdue_amount_cents}
             />
-            <DocumentsMix
-              received={overview.documents_received}
-              pending={overview.documents_pending}
-              incorrect={overview.documents_incorrect}
-              untracked={overview.documents_untracked}
-              onOpenClients={onOpenClients}
-            />
+            <section className="card" aria-labelledby="attention-title">
+              <div className="card__head">
+                <h2 id="attention-title">Pedem atenção</h2>
+                {overview.attention.length > 0 && (
+                  <small>atrasos primeiro</small>
+                )}
+              </div>
+              {overview.attention.length === 0 ? (
+                <div className="empty-state">
+                  <strong>Nada pedindo atenção agora.</strong>
+                  <span>
+                    Nenhuma parcela em atraso nem documento marcado como
+                    pendente ou incorreto.
+                  </span>
+                </div>
+              ) : (
+                <ul className="attention-list">
+                  {overview.attention.map((item) => (
+                    <li key={item.client_id}>
+                      <button
+                        className="attention-row"
+                        type="button"
+                        onClick={() =>
+                          onOpenClient(item.client_id, item.display_name)
+                        }
+                      >
+                        <FolderLabel name={item.display_name} />
+                        <span className="attention-row__name">
+                          <strong>{item.display_name}</strong>
+                          <small>{attentionDetail(item)}</small>
+                        </span>
+                        <span className="attention-row__marks">
+                          <AttentionAmount item={item} />
+                          {attentionStamp(item)}
+                        </span>
+                        <Icon
+                          name="chevron"
+                          size={16}
+                          className="attention-row__go"
+                        />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           </div>
 
           <div className="home-grid">
             <div>
-              <section className="card" aria-labelledby="attention-title">
-                <div className="card__head">
-                  <h2 id="attention-title">Pedem atenção</h2>
-                  {overview.attention.length > 0 && (
-                    <small>parcelas vencidas primeiro</small>
-                  )}
-                </div>
-                {overview.attention.length === 0 ? (
-                  <div className="empty-state">
-                    <strong>Nada pedindo atenção agora.</strong>
-                    <span>
-                      Nenhuma parcela vencida nem documento marcado como
-                      pendente ou incorreto.
-                    </span>
-                  </div>
-                ) : (
-                  <ul className="attention-list">
-                    {overview.attention.map((item) => (
-                      <li key={item.client_id}>
-                        <button
-                          className="attention-row"
-                          type="button"
-                          onClick={() =>
-                            onOpenClient(item.client_id, item.display_name)
-                          }
-                        >
-                          <FolderLabel name={item.display_name} />
-                          <span className="attention-row__name">
-                            <strong>{item.display_name}</strong>
-                            <small>{attentionDetail(item)}</small>
-                          </span>
-                          <span className="attention-row__marks">
-                            <AttentionAmount item={item} />
-                            {attentionStamp(item)}
-                          </span>
-                          <Icon
-                            name="chevron"
-                            size={16}
-                            className="attention-row__go"
-                          />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
+              <DocumentsMix
+                received={overview.documents_received}
+                pending={overview.documents_pending}
+                incorrect={overview.documents_incorrect}
+                untracked={overview.documents_untracked}
+                onOpenClients={onOpenClients}
+              />
               {activity}
             </div>
 

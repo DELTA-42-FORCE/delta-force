@@ -133,13 +133,15 @@ describe('HomePage', () => {
     expect(screen.getByText('2 pendentes')).toBeVisible()
     expect(screen.getByText('1 incorreto')).toBeVisible()
     expect(screen.getByText('+2 novos este mês')).toBeVisible()
-    expect(screen.getByText('R$ 4.000,00 de 2 clientes')).toBeVisible()
-    expect(screen.getByText('R$ 4.000,00 vencidos')).toBeVisible()
+    expect(screen.getByText('4 parcelas de 2 clientes')).toBeVisible()
+    expect(screen.getByText('R$ 4.000,00 em atraso')).toBeVisible()
     // O "R$" do número grande é menor: o valor fica em dois pedaços de texto.
     expect(
       screen.getByText('A receber').closest('.home-figure'),
     ).toHaveTextContent('R$ 18.000,00')
-    expect(screen.getByText('R$ 6.000,00 recebidos')).toBeVisible()
+    expect(
+      screen.getByText('Já recebido: R$ 6.000,00 de R$ 24.000,00'),
+    ).toBeVisible()
     expect(screen.getByText('R$ 14.000,00 a vencer')).toBeVisible()
   })
 
@@ -149,11 +151,11 @@ describe('HomePage', () => {
 
     expect(
       await screen.findByText(
-        'Em novembro vencem R$ 3.000,00, R$ 1.000,00 já pagos.',
+        'Parcelas de novembro: R$ 3.000,00, R$ 1.000,00 já pagos.',
       ),
     ).toBeVisible()
     expect(
-      screen.getByText('R$ 4.000,00 vencidos esperam pagamento.'),
+      screen.getByText('R$ 4.000,00 em atraso esperam pagamento.'),
     ).toBeVisible()
     const columns = screen.getByRole('list', {
       name: 'Parcelas por mês de vencimento',
@@ -161,7 +163,7 @@ describe('HomePage', () => {
     expect(columns.children).toHaveLength(8)
     expect(
       screen.getByLabelText(
-        'outubro de 2026: pagas R$ 2.000,00, vencidas R$ 2.000,00',
+        'outubro de 2026: pagas R$ 2.000,00, em atraso R$ 2.000,00',
       ),
     ).toBeInTheDocument()
     // A tabela dá os mesmos valores sem depender de cor nem de mouse.
@@ -192,7 +194,7 @@ describe('HomePage', () => {
     const { onOpenClient } = renderHome(() => Promise.resolve(BUSY))
 
     expect(
-      await screen.findByText('3 parcelas vencidas desde 20/09'),
+      await screen.findByText('3 parcelas em atraso desde 20/09'),
     ).toBeVisible()
     expect(screen.getByText('1 documento pendente')).toBeVisible()
     const attention = screen.getByRole('region', { name: 'Pedem atenção' })
