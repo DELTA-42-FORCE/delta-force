@@ -60,6 +60,46 @@ afterEach(() => {
 })
 
 describe('ClientsPage', () => {
+  it('shows who is overdue or has documents to solve, and who is fine', async () => {
+    const loadPage = vi.fn<LoadPage>().mockResolvedValue({
+      items: [folder(ANA_ID, 'Ana Souza'), folder(BRUNO_ID, 'Bruno Lima')],
+      nextCursor: null,
+    })
+    const loadSituations = vi.fn().mockResolvedValue([
+      {
+        client_id: ANA_ID,
+        overdue_installments: 2,
+        oldest_overdue_due_date: '2026-10-15',
+        pending_documents: 0,
+        incorrect_documents: 0,
+        overdue_amount_cents: 200_000,
+      },
+    ])
+    renderPage({ loadPage, loadSituations })
+
+    expect(await screen.findByText('desde 15/10')).toBeVisible()
+    expect(screen.getByText('Em atraso')).toBeVisible()
+    // Quem não voltou na consulta está em dia.
+    expect(screen.getByText('Em dia')).toBeVisible()
+    expect(loadSituations).toHaveBeenCalledWith([ANA_ID, BRUNO_ID])
+  })
+
+  it('offers to register the name that the search did not find', async () => {
+    const loadPage = vi.fn<LoadPage>().mockResolvedValue(EMPTY)
+    const user = userEvent.setup()
+    renderPage({ loadPage, initialQuery: 'Zacarias Sintético' })
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Cadastrar “Zacarias Sintético” como cliente',
+      }),
+    )
+
+    expect(screen.getByLabelText('Nome do cliente')).toHaveValue(
+      'Zacarias Sintético',
+    )
+  })
+
   it('loads older pages with the stable cursor and keeps prior clients', async () => {
     const loadPage = vi
       .fn<LoadPage>()

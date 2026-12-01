@@ -27,6 +27,17 @@ const RESULT_FILTER_OPTIONS: ReadonlyArray<
   ['failure', 'Falhas'],
 ]
 
+/** Sem tipo escolhido, "só o que mudou" vale até a pessoa pedir as consultas. */
+function filtersFor(
+  action: AuditActionFilter | null,
+  result: AuditResultFilter | null,
+  showReads: boolean,
+): AuditFilters {
+  return action === null && !showReads
+    ? { action, result, changesOnly: true }
+    : { action, result }
+}
+
 export function AuditHistoryPage({ loadPage, onBack }: AuditHistoryPageProps) {
   const [events, setEvents] = useState<AuditEvent[]>([])
   const [nextCursor, setNextCursor] = useState<AuditCursor | null>(null)
@@ -40,6 +51,9 @@ export function AuditHistoryPage({ loadPage, onBack }: AuditHistoryPageProps) {
   const [resultFilter, setResultFilter] = useState<AuditResultFilter | null>(
     null,
   )
+  // Por padrão, só o que mudou; consultas (abrir pasta, entrar) ficam a um
+  // clique, para quem quiser conferir quem abriu o quê.
+  const [showReads, setShowReads] = useState(false)
   const [loadSequence, setLoadSequence] = useState(0)
   const initialRequestRef = useRef<{
     key: string
@@ -48,12 +62,12 @@ export function AuditHistoryPage({ loadPage, onBack }: AuditHistoryPageProps) {
 
   useEffect(() => {
     let active = true
-    const requestKey = `${actionFilter ?? 'all'}:${resultFilter ?? 'all'}:${loadSequence}`
+    const requestKey = `${actionFilter ?? 'all'}:${resultFilter ?? 'all'}:${showReads}:${loadSequence}`
     const cachedRequest = initialRequestRef.current
     const request =
       cachedRequest?.key === requestKey
         ? cachedRequest.request
-        : loadPage(null, { action: actionFilter, result: resultFilter })
+        : loadPage(null, filtersFor(actionFilter, resultFilter, showReads))
     initialRequestRef.current = { key: requestKey, request }
 
     void request
@@ -70,7 +84,7 @@ export function AuditHistoryPage({ loadPage, onBack }: AuditHistoryPageProps) {
     return () => {
       active = false
     }
-  }, [actionFilter, loadPage, loadSequence, resultFilter])
+  }, [actionFilter, loadPage, loadSequence, resultFilter, showReads])
 
   const retryInitial = useCallback(() => {
     initialRequestRef.current = null
@@ -106,17 +120,17 @@ export function AuditHistoryPage({ loadPage, onBack }: AuditHistoryPageProps) {
     if (nextCursor === null || moreState === 'loading') return
     setMoreState('loading')
     try {
-      const page = await loadPage(nextCursor, {
-        action: actionFilter,
-        result: resultFilter,
-      })
+      const page = await loadPage(
+        nextCursor,
+        filtersFor(actionFilter, resultFilter, showReads),
+      )
       setEvents((current) => [...current, ...page.items])
       setNextCursor(page.nextCursor)
       setMoreState('idle')
     } catch {
       setMoreState('error')
     }
-  }, [actionFilter, loadPage, moreState, nextCursor, resultFilter])
+  }, [actionFilter, loadPage, moreState, nextCursor, resultFilter, showReads])
 
   return (
     <section className="audit-page" aria-labelledby="audit-history-title">
@@ -124,9 +138,8 @@ export function AuditHistoryPage({ loadPage, onBack }: AuditHistoryPageProps) {
         <div>
           <h1 id="audit-history-title">Histórico</h1>
           <p>
-            Tudo o que foi consultado, criado, alterado ou enviado no Delta
-            Force fica registrado aqui, com data e hora. O registro não pode ser
-            apagado.
+            O que foi criado, alterado ou enviado no Delta Force, com data e
+            hora. O registro não pode ser apagado.
           </p>
         </div>
         <button
@@ -156,6 +169,17 @@ export function AuditHistoryPage({ loadPage, onBack }: AuditHistoryPageProps) {
               </optgroup>
             ))}
           </select>
+        </label>
+        <label className="audit-filters__check">
+          <input
+            type="checkbox"
+            checked={showReads}
+            onChange={(event) => {
+              resetForFilter()
+              setShowReads(event.target.checked)
+            }}
+          />
+          Mostrar também as consultas (pastas abertas, entradas)
         </label>
         <label>
           Resultado

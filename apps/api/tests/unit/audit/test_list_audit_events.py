@@ -37,8 +37,9 @@ class RecordingAuditEventRepository:
         before: AuditEventCursor | None,
         action: AuditAction | None,
         result: AuditResult | None,
+        changes_only: bool = False,
     ) -> list[AuditEvent]:
-        self.requested_pages.append((limit, before, action, result))
+        self.requested_pages.append((limit, before, action, result, changes_only))
         return self.recent_events
 
 
@@ -86,7 +87,7 @@ async def test_delegates_cursor_page_and_audits_the_view() -> None:
     assert result.items == ()
     assert result.next_cursor is None
     assert repository.requested_pages == [
-        (26, cursor, AuditAction.LOGIN, AuditResult.SUCCESS)
+        (26, cursor, AuditAction.LOGIN, AuditResult.SUCCESS, False)
     ]
     assert [event.action for event in repository.appended_events] == ["audit.log_view"]
     assert repository.appended_events[0].actor_user_id == actor_id

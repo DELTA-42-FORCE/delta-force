@@ -32,6 +32,7 @@ async def list_audit_events(
     result: Annotated[AuditResult | None, Query()] = None,
     before_occurred_at: Annotated[datetime | None, Query()] = None,
     before_id: Annotated[UUID | None, Query()] = None,
+    changes_only: Annotated[bool, Query()] = False,
 ) -> AuditEventListResponse:
     if (before_occurred_at is None) != (before_id is None):
         raise HTTPException(
@@ -56,6 +57,7 @@ async def list_audit_events(
         before=cursor,
         action=action,
         result=result,
+        changes_only=changes_only,
     )
 
     return AuditEventListResponse(

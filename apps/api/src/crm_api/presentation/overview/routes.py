@@ -4,13 +4,23 @@ from dataclasses import asdict
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from uuid import UUID
 
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+
+from crm_api.application.overview.get_client_situations import (
+    MAX_CLIENTS,
+    GetClientSituationsUseCase,
+)
 from crm_api.application.overview.get_overview import GetOverviewUseCase
 from crm_api.presentation.auth.dependencies import CurrentUser
-from crm_api.presentation.overview.dependencies import get_overview_use_case
+from crm_api.presentation.overview.dependencies import (
+    get_client_situations_use_case,
+    get_overview_use_case,
+)
 from crm_api.presentation.overview.schemas import (
     AttentionClientResponse,
+    ClientSituationsResponse,
     MonthlyInstallmentsResponse,
     OverviewResponse,
     RecentClientResponse,
@@ -42,4 +52,24 @@ async def get_overview(
             MonthlyInstallmentsResponse(**asdict(i))
             for i in overview.monthly_installments
         ],
+    )
+
+
+@router.get("/client-situations", response_model=ClientSituationsResponse)
+async def get_client_situations(
+    _: CurrentUser,
+    use_case: Annotated[
+        GetClientSituationsUseCase, Depends(get_client_situations_use_case)
+    ],
+    client_id: Annotated[list[UUID], Query()],
+) -> ClientSituationsResponse:
+    """Parcelas em atraso e documentos a resolver dos clientes da página."""
+    if len(client_id) > MAX_CLIENTS:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"at most {MAX_CLIENTS} clients per request",
+        )
+    items = await use_case.execute(client_ids=client_id, as_of=date.today())
+    return ClientSituationsResponse(
+        items=[AttentionClientResponse(**asdict(item)) for item in items]
     )

@@ -1,7 +1,9 @@
 """Adaptador SQLAlchemy das consultas agregadas da tela Início."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time
+from uuid import UUID
 
 from sqlalchemy import ColumnElement, and_, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -158,6 +160,27 @@ class SqlAlchemyOverviewRepository:
         )
 
     async def attention(self, *, as_of: date, limit: int) -> list[AttentionClient]:
+        return await self._attention(as_of=as_of, limit=limit, client_ids=None)
+
+    async def client_situations(
+        self, *, as_of: date, client_ids: Sequence[UUID]
+    ) -> list[AttentionClient]:
+        if not client_ids:
+            return []
+        return await self._attention(as_of=as_of, limit=None, client_ids=client_ids)
+
+    async def _attention(
+        self,
+        *,
+        as_of: date,
+        limit: int | None,
+        client_ids: Sequence[UUID] | None,
+    ) -> list[AttentionClient]:
+        """Clientes com parcela em atraso ou documento a resolver.
+
+        Sem ``client_ids``, os primeiros ``limit`` pela urgência (tela Início);
+        com ``client_ids``, só esses clientes (coluna Situação da lista).
+        """
         overdue_sq = (
             select(
                 ContractModel.client_folder_id.label("client_id"),
@@ -213,8 +236,11 @@ class SqlAlchemyOverviewRepository:
                 ClientFolderModel.display_name.asc(),
                 ClientFolderModel.id.asc(),
             )
-            .limit(limit)
         )
+        if client_ids is not None:
+            statement = statement.where(ClientFolderModel.id.in_(client_ids))
+        if limit is not None:
+            statement = statement.limit(limit)
         rows = (await self.session.execute(statement)).all()
         return [
             AttentionClient(

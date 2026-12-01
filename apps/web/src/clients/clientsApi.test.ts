@@ -6,6 +6,7 @@ import {
   getClientFolder,
   listClientFolders,
   updateClientFolder,
+  listClientSituations,
 } from './clientsApi'
 
 describe('listClientFolders', () => {
@@ -114,5 +115,24 @@ describe('exportClientProfile', () => {
     expect(authenticatedDownload).toHaveBeenCalledWith(
       '/clients/00000000-0000-0000-0000-000000000001/profile.pdf',
     )
+  })
+})
+
+describe('listClientSituations', () => {
+  it('asks only for the clients on screen, one parameter per client', async () => {
+    const get = vi.fn().mockResolvedValue({ items: [] })
+
+    await listClientSituations(get, ['a1', 'b2'])
+
+    expect(get).toHaveBeenCalledWith(
+      '/overview/client-situations?client_id=a1&client_id=b2',
+    )
+  })
+
+  it('does not call the service for an empty page', async () => {
+    const get = vi.fn()
+
+    await expect(listClientSituations(get, [])).resolves.toEqual([])
+    expect(get).not.toHaveBeenCalled()
   })
 })

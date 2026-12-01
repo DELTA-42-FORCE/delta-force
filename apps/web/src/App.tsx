@@ -15,6 +15,7 @@ import {
   exportClientProfile,
   getClientFolder,
   listClientFolders,
+  listClientSituations,
   updateClientFolder,
 } from './clients/clientsApi'
 import type { ClientCursor, ClientFolder } from './clients/clientsApi'
@@ -155,6 +156,11 @@ function Root() {
 
   const loadHome = useCallback(
     () => loadOverview(authenticatedGet),
+    [authenticatedGet],
+  )
+
+  const loadClientSituations = useCallback(
+    (clientIds: string[]) => listClientSituations(authenticatedGet, clientIds),
     [authenticatedGet],
   )
 
@@ -666,6 +672,7 @@ function Root() {
               <ClientsPage
                 key={creatingClient ? 'creating' : `list:${clientsQuery ?? ''}`}
                 loadPage={loadClientsPage}
+                loadSituations={loadClientSituations}
                 initialQuery={clientsQuery}
                 createFolder={createClient}
                 startCreating={creatingClient}

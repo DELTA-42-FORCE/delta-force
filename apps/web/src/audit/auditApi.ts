@@ -169,6 +169,8 @@ export type AuditResultFilter = 'success' | 'denied' | 'failure'
 export interface AuditFilters {
   action: AuditActionFilter | null
   result: AuditResultFilter | null
+  /** Só o que mudou: o serviço deixa de fora aberturas, consultas e entradas. */
+  changesOnly?: boolean
 }
 
 export interface AuditEventPage {
@@ -198,6 +200,9 @@ export async function listAuditEvents(
   if (options.filters?.result != null) {
     query.set('result', options.filters.result)
   }
+  if (options.filters?.changesOnly === true) {
+    query.set('changes_only', 'true')
+  }
   if (options.cursor != null) {
     query.set('before_occurred_at', options.cursor.occurred_at)
     query.set('before_id', options.cursor.id)
@@ -219,29 +224,13 @@ export async function listAuditEvents(
 // Consultas (abrir uma pasta, ver o histórico) e entradas e saídas são
 // registradas, mas não mudam os clientes; o Início mostra só o que foi feito
 // neles. O histórico completo continua com todas as ações.
-const READ_ONLY_ACTIONS = new Set<string>([
-  'auth.login',
-  'auth.logout',
-  'auth.access_denied',
-  'client_folder.viewed',
-  'document.viewed',
-  'contract.viewed',
-  'recipient_candidates.viewed',
-  'email_sender_settings.viewed',
-  'email_dispatch.history_viewed',
-  'auth.owner_profile_view',
-  'audit.log_view',
-])
-
-export function isReadOnlyAuditAction(action: string): boolean {
-  return READ_ONLY_ACTIONS.has(action)
-}
-
+/** As cinco últimas alterações, já filtradas pelo serviço (sem consultas). */
 export async function listRecentAuditEvents(
   authenticatedGet: AuthenticatedGet,
 ): Promise<AuditEvent[]> {
-  const page = await listAuditEvents(authenticatedGet, { limit: 100 })
+  const page = await listAuditEvents(authenticatedGet, {
+    limit: 5,
+    filters: { action: null, result: null, changesOnly: true },
+  })
   return page.items
-    .filter((event) => !isReadOnlyAuditAction(event.action))
-    .slice(0, 5)
 }

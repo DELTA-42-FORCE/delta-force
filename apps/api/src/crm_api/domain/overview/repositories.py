@@ -1,7 +1,9 @@
 """Porta de leitura agregada da tela Início."""
 
+from collections.abc import Sequence
 from datetime import date
 from typing import Protocol
+from uuid import UUID
 
 from crm_api.domain.overview.entities import (
     AttentionClient,
@@ -24,6 +26,12 @@ class OverviewRepository(Protocol):
     ) -> list[UpcomingInstallment]: ...
 
     async def recent_clients(self, *, limit: int) -> list[RecentClient]: ...
+
+    async def client_situations(
+        self, *, as_of: date, client_ids: Sequence[UUID]
+    ) -> list[AttentionClient]:
+        """Situação só destes clientes; quem está em dia não volta."""
+        ...
 
     async def monthly_installments(
         self, *, as_of: date, start: date, end: date

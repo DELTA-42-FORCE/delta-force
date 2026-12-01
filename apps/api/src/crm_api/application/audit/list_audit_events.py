@@ -38,6 +38,7 @@ class ListAuditEventsUseCase:
         before: AuditEventCursor | None,
         action: AuditAction | None = None,
         result: AuditResult | None = None,
+        changes_only: bool = False,
     ) -> AuditEventPage:
         if not 1 <= limit <= 100:
             raise ValueError("limit must be between 1 and 100")
@@ -52,6 +53,7 @@ class ListAuditEventsUseCase:
                 before=before,
                 action=action,
                 result=result,
+                changes_only=changes_only,
             )
             page_items = tuple(events[:limit])
             next_cursor = (

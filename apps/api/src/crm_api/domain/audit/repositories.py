@@ -22,4 +22,7 @@ class AuditEventRepository(Protocol):
         before: AuditEventCursor | None,
         action: AuditAction | None,
         result: AuditResult | None,
-    ) -> list[AuditEvent]: ...
+        changes_only: bool = False,
+    ) -> list[AuditEvent]:
+        """``changes_only`` deixa de fora as ações que só consultam."""
+        ...

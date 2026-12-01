@@ -2226,6 +2226,15 @@ button.home-figure {
   justify-self: start;
 }
 
+.audit-filters > .audit-filters__check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  align-self: end;
+  min-height: 2.6rem;
+  font-weight: 500;
+}
+
 .audit-filters {
   display: flex;
   flex-wrap: wrap;
@@ -2287,7 +2296,7 @@ button.home-figure {
 .clients-table__head,
 .clients-list__item {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) 8.5rem 1.5rem;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.1fr) 11.5rem 1.5rem;
   align-items: center;
   gap: 1rem;
   padding: 0 1.1rem;
@@ -2385,6 +2394,25 @@ button.home-figure {
   font-size: 0.92rem;
 }
 
+.clients-list__situation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem 0.5rem;
+  min-width: 0;
+}
+
+.clients-list__situation small {
+  color: var(--ink-3);
+  font-size: 0.86rem;
+}
+
+.clients-list__situation--ok {
+  color: var(--ok);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
 .clients-list__email--empty {
   color: var(--ink-3);
 }
@@ -2397,7 +2425,7 @@ button.home-figure {
 @media (max-width: 1050px) {
   .clients-table__head,
   .clients-list__item {
-    grid-template-columns: minmax(0, 1fr) 7.5rem 1.5rem;
+    grid-template-columns: minmax(0, 1fr) 10.5rem 1.5rem;
   }
 
   .clients-table__head span:nth-child(2),
@@ -2730,6 +2758,51 @@ button.home-figure {
   border-top: 0;
 }
 
+/* Documento pendente ou incorreto: faixa na margem, como a parcela em atraso. */
+.documents-list__item--attention {
+  background: #fdf8ec;
+  box-shadow: inset 3px 0 0 var(--chart-pending);
+}
+
+.documents-list__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.7rem;
+}
+
+.documents-list__request {
+  justify-self: start;
+  margin-top: 0.15rem;
+}
+
+/* "Em atraso · ver parcelas" no topo da pasta: carimbo que leva às parcelas. */
+.overdue-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.2rem 0.3rem;
+  color: var(--blue);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-control);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.overdue-link > span:last-child {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (hover: hover) {
+  .overdue-link:hover {
+    background: var(--bad-soft);
+  }
+}
+
 .documents-list__info {
   display: grid;
   gap: 0.15rem;
@@ -2741,11 +2814,15 @@ button.home-figure {
   overflow-wrap: anywhere;
 }
 
-.documents-list__info span,
-.documents-list__info small {
+.documents-list__info > small {
   color: var(--ink-3);
   font-size: 0.88rem;
   overflow-wrap: anywhere;
+}
+
+.documents-list__title strong {
+  color: var(--ink);
+  font-size: 1rem;
 }
 
 .documents-list__notes {

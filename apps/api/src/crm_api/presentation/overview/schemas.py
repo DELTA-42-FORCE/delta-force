@@ -60,3 +60,9 @@ class OverviewResponse(BaseModel):
     upcoming_installments: list[UpcomingInstallmentResponse]
     recent_clients: list[RecentClientResponse]
     monthly_installments: list[MonthlyInstallmentsResponse]
+
+
+class ClientSituationsResponse(BaseModel):
+    """Só os clientes pedidos que têm algo a resolver; os em dia não vêm."""
+
+    items: list[AttentionClientResponse]

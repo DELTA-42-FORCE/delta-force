@@ -169,3 +169,28 @@ async def test_transaction_delegates_commit_and_rollback() -> None:
 
     assert session.commit_calls == 1
     assert session.rollback_calls == 1
+
+
+async def test_repository_can_leave_out_events_that_only_read() -> None:
+    session = RecordingSession(models=[])
+    repository = SqlAlchemyAuditEventRepository(session=cast(AsyncSession, session))
+
+    await repository.list_recent(
+        limit=5,
+        before=None,
+        action=None,
+        result=None,
+        changes_only=True,
+    )
+
+    [statement] = session.statements
+    sql = str(
+        statement.compile(
+            dialect=postgresql.dialect(),
+            compile_kwargs={"literal_binds": True},
+        )
+    )
+    assert "audit_events.action NOT IN" in sql
+    assert "'client_folder.viewed'" in sql
+    assert "'auth.login'" in sql
+    assert "'client_folder.created'" not in sql

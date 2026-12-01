@@ -10,7 +10,11 @@ const CURSOR: AuditCursor = {
   id: '00000000-0000-0000-0000-000000000002',
 }
 
-const DEFAULT_FILTERS: AuditFilters = { action: null, result: null }
+const DEFAULT_FILTERS: AuditFilters = {
+  action: null,
+  result: null,
+  changesOnly: true,
+}
 
 function page(action: string, nextCursor: AuditCursor | null): AuditEventPage {
   return {

@@ -99,3 +99,27 @@ export async function exportClientProfile(
 ): Promise<DownloadedFile> {
   return authenticatedDownload(`/clients/${id}/profile.pdf`)
 }
+
+/** Situação de um cliente da lista: atraso e documentos a resolver. */
+export interface ClientSituation {
+  client_id: string
+  overdue_installments: number
+  oldest_overdue_due_date: string | null
+  pending_documents: number
+  incorrect_documents: number
+  overdue_amount_cents: number
+}
+
+/** Só os clientes pedidos que têm algo a resolver voltam; os outros estão em dia. */
+export async function listClientSituations(
+  authenticatedGet: AuthenticatedGet,
+  clientIds: string[],
+): Promise<ClientSituation[]> {
+  if (clientIds.length === 0) return []
+  const query = new URLSearchParams()
+  for (const id of clientIds) query.append('client_id', id)
+  const response = await authenticatedGet<{ items: ClientSituation[] }>(
+    `/overview/client-situations?${query.toString()}`,
+  )
+  return response.items
+}

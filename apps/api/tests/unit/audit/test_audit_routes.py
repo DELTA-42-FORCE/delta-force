@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from crm_api.application.audit.list_audit_events import ListAuditEventsUseCase
 from crm_api.application.audit.record_audit_event import RecordAuditEventUseCase
 from crm_api.domain.audit.entities import (
+    READ_ONLY_AUDIT_ACTIONS,
     AuditAction,
     AuditActorKind,
     AuditEvent,
@@ -47,6 +48,7 @@ class MemoryAuditRepository:
         before: AuditEventCursor | None,
         action: AuditAction | None,
         result: AuditResult | None,
+        changes_only: bool = False,
     ) -> list[AuditEvent]:
         ordered = sorted(
             self.events,
@@ -63,6 +65,12 @@ class MemoryAuditRepository:
             ordered = [event for event in ordered if event.action is action]
         if result is not None:
             ordered = [event for event in ordered if event.result is result]
+        if changes_only:
+            ordered = [
+                event
+                for event in ordered
+                if event.action not in READ_ONLY_AUDIT_ACTIONS
+            ]
         return ordered[:limit]
 
 
@@ -178,6 +186,48 @@ def test_owner_filters_events_by_action_and_result(
     assert body["items"][0]["result"] == "denied"
     assert repository.events[-1].action == "audit.log_view"
     assert transaction.commit_calls == 1
+
+
+def test_changes_only_leaves_out_events_that_only_read(
+    audit_client: tuple[TestClient, MemoryAuditRepository, SpyTransaction],
+) -> None:
+    client, repository, _ = audit_client
+    repository.events.append(
+        AuditEvent(
+            id=UUID("00000000-0000-0000-0000-000000000003"),
+            occurred_at=datetime(2026, 8, 20, 12, 0, 2, tzinfo=UTC),
+            actor_kind=AuditActorKind.AUTHENTICATED,
+            actor_user_id=OWNER_ID,
+            action=AuditAction.CLIENT_FOLDER_CREATED,
+            resource_type=AuditResourceType.CLIENT_FOLDER,
+            resource_id=None,
+            result=AuditResult.SUCCESS,
+            context={},
+        )
+    )
+
+    response = client.get("/audit/events", params={"changes_only": "true"})
+
+    assert response.status_code == 200
+    actions = [item["action"] for item in response.json()["items"]]
+    assert actions == ["client_folder.created"]
+
+
+def test_read_only_catalog_keeps_every_change_visible() -> None:
+    # Toda ação que cria, altera, anexa, envia, exporta ou restaura precisa
+    # aparecer no "o que mudou"; só consultas ficam de fora.
+    assert AuditAction.CLIENT_FOLDER_VIEWED in READ_ONLY_AUDIT_ACTIONS
+    assert AuditAction.LOGIN in READ_ONLY_AUDIT_ACTIONS
+    for action in (
+        AuditAction.CLIENT_FOLDER_CREATED,
+        AuditAction.DOCUMENT_STORED,
+        AuditAction.DOCUMENT_STATUS_UPDATED,
+        AuditAction.DOCUMENT_EXPORTED,
+        AuditAction.CONTRACT_INSTALLMENT_PAID,
+        AuditAction.EMAIL_BATCH_COMPLETED,
+        AuditAction.BACKUP_RESTORE_APPLIED,
+    ):
+        assert action not in READ_ONLY_AUDIT_ACTIONS
 
 
 @pytest.mark.parametrize("query", ("action=unknown", "result=unknown"))

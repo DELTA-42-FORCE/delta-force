@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 
-import { formatLocalDate } from '../lib/format'
+import { formatCivilDayMonth, plural } from '../lib/format'
 import { FolderLabel } from '../ui/FolderLabel'
 import { Icon } from '../ui/Icon'
 import { ClientFolderForm } from './ClientFolderForm'
-import type { ClientCursor, ClientFolder, ClientFolderPage } from './clientsApi'
+import type {
+  ClientCursor,
+  ClientFolder,
+  ClientFolderPage,
+  ClientSituation,
+} from './clientsApi'
 
 interface ClientsPageProps {
   loadPage: (
@@ -21,6 +26,53 @@ interface ClientsPageProps {
   onCreateClosed?: () => void
   /** Busca feita pela barra do topo, já aplicada ao abrir a lista. */
   initialQuery?: string | null
+  /** Situação (atraso, documentos) dos clientes que estão na tela. */
+  loadSituations?: (clientIds: string[]) => Promise<ClientSituation[]>
+}
+
+function SituationCell({
+  situation,
+  known,
+}: {
+  situation: ClientSituation | undefined
+  known: boolean
+}) {
+  if (!known) return <span className="clients-list__situation" />
+  if (situation === undefined) {
+    return (
+      <span className="clients-list__situation clients-list__situation--ok">
+        Em dia
+      </span>
+    )
+  }
+  if (situation.overdue_installments > 0) {
+    return (
+      <span className="clients-list__situation">
+        <span className="stamp stamp--bad">Em atraso</span>
+        {situation.oldest_overdue_due_date !== null && (
+          <small>
+            desde {formatCivilDayMonth(situation.oldest_overdue_due_date)}
+          </small>
+        )}
+      </span>
+    )
+  }
+  return (
+    <span className="clients-list__situation">
+      {situation.incorrect_documents > 0 ? (
+        <span className="stamp stamp--incorrect_incomplete">Incorreto</span>
+      ) : (
+        <span className="stamp stamp--pending">Pendente</span>
+      )}
+      <small>
+        {plural(
+          situation.incorrect_documents + situation.pending_documents,
+          'documento',
+          'documentos',
+        )}
+      </small>
+    </span>
+  )
 }
 
 export function ClientsPage({
@@ -30,6 +82,7 @@ export function ClientsPage({
   startCreating = false,
   onCreateClosed = () => undefined,
   initialQuery = null,
+  loadSituations,
 }: ClientsPageProps) {
   const [folders, setFolders] = useState<ClientFolder[]>([])
   const [nextCursor, setNextCursor] = useState<ClientCursor | null>(null)
@@ -41,7 +94,30 @@ export function ClientsPage({
   const [activeQuery, setActiveQuery] = useState<string | null>(initialQuery)
   const [loadSequence, setLoadSequence] = useState(0)
   const [creating, setCreating] = useState(startCreating)
+  // Situação por cliente; quem não aparece no mapa depois de consultado
+  // está em dia. Falhar aqui não impede a lista de funcionar.
+  const [situations, setSituations] = useState<Map<string, ClientSituation>>(
+    new Map(),
+  )
+  const [situationsKnown, setSituationsKnown] = useState<Set<string>>(new Set())
   const [createName, setCreateName] = useState('')
+  const fetchSituations = useCallback(
+    (items: ClientFolder[]) => {
+      if (loadSituations === undefined || items.length === 0) return
+      const ids = items.map((item) => item.id)
+      void loadSituations(ids)
+        .then((found) => {
+          setSituations((current) => {
+            const next = new Map(current)
+            for (const item of found) next.set(item.client_id, item)
+            return next
+          })
+          setSituationsKnown((current) => new Set([...current, ...ids]))
+        })
+        .catch(() => undefined)
+    },
+    [loadSituations],
+  )
   const initialRequestRef = useRef<{
     key: string
     request: Promise<ClientFolderPage>
@@ -63,6 +139,7 @@ export function ClientsPage({
         setFolders(page.items)
         setNextCursor(page.nextCursor)
         setState('ready')
+        fetchSituations(page.items)
       })
       .catch(() => {
         if (active) setState('error')
@@ -71,7 +148,7 @@ export function ClientsPage({
     return () => {
       active = false
     }
-  }, [activeQuery, loadPage, loadSequence])
+  }, [activeQuery, fetchSituations, loadPage, loadSequence])
 
   const retryInitial = useCallback(() => {
     initialRequestRef.current = null
@@ -110,11 +187,12 @@ export function ClientsPage({
       const page = await loadPage(nextCursor, activeQuery)
       setFolders((current) => [...current, ...page.items])
       setNextCursor(page.nextCursor)
+      fetchSituations(page.items)
       setMoreState('idle')
     } catch {
       setMoreState('error')
     }
-  }, [activeQuery, loadPage, moreState, nextCursor])
+  }, [activeQuery, fetchSituations, loadPage, moreState, nextCursor])
 
   function closeCreate() {
     setCreating(false)
@@ -286,7 +364,7 @@ export function ClientsPage({
             <div className="clients-table__head" aria-hidden="true">
               <span>Nome</span>
               <span>E-mail</span>
-              <span>Atualizada em</span>
+              <span>Situação</span>
               <span />
             </div>
             <ul className="clients-list">
@@ -306,9 +384,10 @@ export function ClientsPage({
                     >
                       {folder.email ?? 'sem e-mail'}
                     </span>
-                    <span className="clients-list__date">
-                      {formatLocalDate(folder.updated_at)}
-                    </span>
+                    <SituationCell
+                      situation={situations.get(folder.id)}
+                      known={situationsKnown.has(folder.id)}
+                    />
                     <Icon
                       name="chevron"
                       size={16}

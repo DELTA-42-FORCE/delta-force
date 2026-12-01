@@ -40,9 +40,12 @@ export function AuditEventList({ events }: { events: AuditEvent[] }) {
               {formatOccurredAt(event.occurred_at)}
             </time>
           </div>
-          <span className={resultClassName(event.result)}>
-            {RESULT_LABELS[event.result] ?? 'Registrada'}
-          </span>
+          {/* Concluída é o normal; só o que não deu certo ganha selo. */}
+          {event.result !== 'success' && (
+            <span className={resultClassName(event.result)}>
+              {RESULT_LABELS[event.result] ?? 'Registrada'}
+            </span>
+          )}
         </li>
       ))}
     </ol>

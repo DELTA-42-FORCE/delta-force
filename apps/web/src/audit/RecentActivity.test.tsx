@@ -31,7 +31,8 @@ describe('RecentActivity', () => {
     render(<RecentActivity loadEvents={loadEvents} onViewAll={onViewAll} />)
 
     expect(await screen.findByText('Entrada realizada')).toBeVisible()
-    expect(screen.getByText('Concluída')).toBeVisible()
+    // Sucesso é o normal e não ganha selo; só falha e acesso negado aparecem.
+    expect(screen.queryByText('Concluída')).toBeNull()
     expect(screen.getByText('Atividade registrada')).toBeVisible()
     expect(screen.getByText('Horário indisponível')).toBeVisible()
     expect(screen.queryByText('internal-owner-id')).not.toBeInTheDocument()

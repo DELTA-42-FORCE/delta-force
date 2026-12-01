@@ -12,6 +12,7 @@ from crm_api.domain.audit.entities import (
     AuditEventCursor,
     AuditResourceType,
     AuditResult,
+    READ_ONLY_AUDIT_ACTIONS,
 )
 from crm_api.infrastructure.audit.models import AuditEventModel
 from crm_api.infrastructure.timestamps import as_utc
@@ -60,8 +61,15 @@ class SqlAlchemyAuditEventRepository:
         before: AuditEventCursor | None,
         action: AuditAction | None,
         result: AuditResult | None,
+        changes_only: bool = False,
     ) -> list[AuditEvent]:
         statement = select(AuditEventModel)
+        if changes_only:
+            statement = statement.where(
+                AuditEventModel.action.not_in(
+                    sorted(item.value for item in READ_ONLY_AUDIT_ACTIONS)
+                )
+            )
         if action is not None:
             statement = statement.where(AuditEventModel.action == action.value)
         if result is not None:

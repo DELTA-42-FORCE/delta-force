@@ -26,38 +26,23 @@ describe('listRecentAuditEvents', () => {
         result: 'success',
       },
     ])
-    expect(authenticatedGet).toHaveBeenCalledWith('/audit/events?limit=100')
+    expect(authenticatedGet).toHaveBeenCalledWith(
+      '/audit/events?limit=5&changes_only=true',
+    )
   })
 
-  it('keeps only actions that changed something, up to five', async () => {
-    const event = (action: string, minute: number) => ({
-      occurred_at: `2026-08-22T18:${String(minute).padStart(2, '0')}:00Z`,
-      action,
-      result: 'success',
-    })
+  it('asks the service for changes only, so many folder views never hide them', async () => {
+    // Antes o filtro era feito aqui sobre os 100 últimos eventos: depois de
+    // muitas pastas abertas, a lista do Início ficava vazia.
     const authenticatedGet = vi.fn().mockResolvedValue({
-      items: [
-        event('client_folder.viewed', 59),
-        event('document.stored', 58),
-        event('audit.log_view', 57),
-        event('contract.installment_paid', 56),
-        event('client_folder.updated', 55),
-        event('document.status_updated', 54),
-        event('auth.login', 53),
-        event('client_folder.created', 52),
-      ],
+      items: [],
       next_cursor: null,
     })
 
-    const events = await listRecentAuditEvents(authenticatedGet)
+    await listRecentAuditEvents(authenticatedGet)
 
-    expect(events.map((item) => item.action)).toEqual([
-      'document.stored',
-      'contract.installment_paid',
-      'client_folder.updated',
-      'document.status_updated',
-      'client_folder.created',
-    ])
+    expect(authenticatedGet.mock.calls[0][0]).toContain('changes_only=true')
+    expect(authenticatedGet.mock.calls[0][0]).toContain('limit=5')
   })
 
   it('encodes both stable cursor fields when loading an older page', async () => {

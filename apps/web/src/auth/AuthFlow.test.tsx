@@ -313,7 +313,7 @@ describe('owner authentication flow', () => {
       }),
     )
     expect(fetch).toHaveBeenCalledWith(
-      'http://localhost:8000/audit/events?limit=100',
+      'http://localhost:8000/audit/events?limit=5&changes_only=true',
       expect.objectContaining({
         headers: { Authorization: 'Bearer raw-secret-token' },
       }),
@@ -331,7 +331,7 @@ describe('owner authentication flow', () => {
     ).toBeVisible()
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3))
     expect(fetch).toHaveBeenLastCalledWith(
-      'http://localhost:8000/audit/events?limit=20',
+      'http://localhost:8000/audit/events?limit=20&changes_only=true',
       expect.objectContaining({
         headers: { Authorization: 'Bearer raw-secret-token' },
       }),

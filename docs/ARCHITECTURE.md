@@ -228,6 +228,20 @@ vencimento, de forma portável, e o caso de uso devolve todos os meses da
 janela, inclusive os vazios. A interface só desenha esses números e preenche
 com zero os campos que um serviço local anterior não envie.
 
+`GET /overview/client-situations?client_id=…`, com até 100 ids, completa a
+lista de clientes com a coluna Situação. Ela devolve só os clientes pedidos que
+têm parcela em atraso ou documento pendente ou incorreto, com a mesma consulta
+de "Pedem atenção". Os clientes em dia não voltam. Não grava um segundo evento
+de auditoria: a lista que ela completa já foi auditada como consulta e a
+resposta traz só contagens e datas.
+
+`GET /audit/events?changes_only=true` deixa de fora as ações que só consultam
+(entrar, sair, abrir pasta, documento ou contrato, listar destinatários). O
+catálogo dessas ações fica no domínio (`READ_ONLY_AUDIT_ACTIONS`). "Últimas
+alterações" e o Histórico usam esse filtro no servidor: antes, o filtro era
+feito na tela sobre os 100 eventos mais recentes, e muitas pastas abertas
+esvaziavam a lista.
+
 Respostas 422 de validação devolvem apenas `type`, `loc` e `msg` de cada erro,
 sem o valor recebido, para que uma senha recusada nunca volte na resposta. O
 CORS expõe `Content-Disposition` para que o navegador e o app Windows leiam o

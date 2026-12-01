@@ -107,6 +107,7 @@ class FakeAuditEventRepository:
         before: AuditEventCursor | None,
         action: AuditAction | None,
         result: AuditResult | None,
+        changes_only: bool = False,
     ) -> list[AuditEvent]:
         newest_first = sorted(
             self.events,

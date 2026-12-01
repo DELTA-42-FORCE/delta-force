@@ -62,6 +62,26 @@ class AuditAction(StrEnum):
     BACKUP_REMINDER_UPDATED = "backup.reminder_updated"
 
 
+# Ações que só consultam (abrir, listar, entrar, sair). Elas continuam no
+# registro, mas a tela "o que mudou" pede só o resto: criar, alterar, anexar,
+# enviar, exportar, pagar, restaurar.
+READ_ONLY_AUDIT_ACTIONS: frozenset[AuditAction] = frozenset(
+    {
+        AuditAction.LOGIN,
+        AuditAction.LOGOUT,
+        AuditAction.ACCESS_DENIED,
+        AuditAction.OWNER_PROFILE_VIEW,
+        AuditAction.AUDIT_LOG_VIEW,
+        AuditAction.CLIENT_FOLDER_VIEWED,
+        AuditAction.DOCUMENT_VIEWED,
+        AuditAction.CONTRACT_VIEWED,
+        AuditAction.RECIPIENT_CANDIDATES_VIEWED,
+        AuditAction.EMAIL_SENDER_SETTINGS_VIEWED,
+        AuditAction.EMAIL_DISPATCH_HISTORY_VIEWED,
+    }
+)
+
+
 class AuditResourceType(StrEnum):
     """Catálogo fechado dos recursos auditáveis já implementados."""
 

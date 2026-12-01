@@ -512,3 +512,47 @@ async def test_recent_clients_order_limit_and_use_case_audit(seed: Seed) -> None
     mine = [event for event in events if event.actor_user_id == seed.owner_id]
     assert len(mine) == 1
     assert mine[0].resource_id is None
+
+
+async def test_client_situations_only_for_the_requested_clients(seed: Seed) -> None:
+    late = _client("Lia Situação Sintética")
+    pending = _client("Rui Situação Sintético")
+    fine = _client("Teo Situação Sintético")
+    other_late = _client("Uma Situação Sintética")
+    documents = [
+        _document(pending.id, "pending"),
+        _document(fine.id, "received_regular"),
+    ]
+    contracts = [
+        _contract(
+            late.id,
+            installments=[(1, date(2026, 10, 1), False, 50_000)],
+        ),
+        _contract(
+            other_late.id,
+            installments=[(1, date(2026, 10, 1), False, 70_000)],
+        ),
+    ]
+    await _persist(seed, [late, pending, fine, other_late], documents, contracts)
+
+    async with get_session_factory()() as session:
+        items = await SqlAlchemyOverviewRepository(session).client_situations(
+            as_of=AS_OF, client_ids=[late.id, pending.id, fine.id]
+        )
+
+    by_id = {item.client_id: item for item in items}
+    # Quem está em dia e quem não foi pedido não voltam.
+    assert set(by_id) == {late.id, pending.id}
+    assert by_id[late.id].overdue_installments == 1
+    assert by_id[late.id].overdue_amount_cents == 50_000
+    assert by_id[late.id].oldest_overdue_due_date == date(2026, 10, 1)
+    assert by_id[pending.id].pending_documents == 1
+    assert by_id[pending.id].overdue_installments == 0
+
+    async with get_session_factory()() as session:
+        assert (
+            await SqlAlchemyOverviewRepository(session).client_situations(
+                as_of=AS_OF, client_ids=[]
+            )
+            == []
+        )
