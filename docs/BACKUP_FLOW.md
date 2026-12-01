@@ -28,7 +28,19 @@ Não há cópia agendada automática: o proprietário pode configurar um lembret
 de 1–365 dias ou deixá-lo desativado (padrão). O intervalo e a última cópia
 concluída ficam em `backup-reminder.json` na área privada desta instalação,
 fora da geração restaurada. O lembrete é conferido no acesso e exibido na tela;
-o aplicativo não escolhe frequência comercial nem política de retenção.
+o aplicativo não escolhe frequência comercial.
+
+## Retenção no HD (#117)
+
+Por decisão do proprietário, ficam no HD as **2 cópias mais recentes**. Depois
+que a cópia nova é publicada e verificada, o servidor revalida o mesmo diretório
+e volume externo e remove as cópias anteriores além da mais recente delas. Só
+entram na conta arquivos comuns `backup-<32 hex>.dfcrmbak` com cabeçalho
+DFCRMBK1 válido, ordenados pelo `created_at` do cabeçalho (lido sem senha); links,
+pontos de reanálise, `.partial`, subpastas e qualquer outro arquivo ficam
+intactos. A cópia recém-publicada nunca é apagada. Se a limpeza falhar, a cópia
+nova continua valendo e a resposta informa a falha separadamente. A remoção faz
+parte da operação auditada como `backup.created`.
 Se gravar/consultar o lembrete falhar depois de publicar a cópia, a interface
 preserva o resultado de sucesso e avisa sobre o lembrete separadamente.
 
@@ -42,7 +54,7 @@ Host e Origin válidos. Não retornam senha nem caminho do arquivo publicado.
 | `GET /backups/status` | — | `interval_days`, `last_backup_at`, `reminder_due`, `recovery_required` |
 | `PUT /backups/reminder` | `interval_days`: inteiro 1–365 ou `null` | status atualizado |
 | `POST /backups/estimate` | `destination`: seleção absoluta nativa | `required_bytes`, `available_bytes`, `local_required_bytes`, `local_available_bytes` |
-| `POST /backups` | `destination`, `passphrase` | `completed`, `reminder_updated` |
+| `POST /backups` | `destination`, `passphrase` | `completed`, `reminder_updated`, `older_backups_removed`, `cleanup_completed` |
 | `POST /backups/restore/preview` | `source`, `passphrase` | `preview_token`, `current_records`, `candidate_records`, `replacement_required`, `expires_in_seconds` |
 | `POST /backups/restore` | `preview_token`, `passphrase`, `owner_password`, `confirmation` | `completed`, `login_required` |
 
@@ -80,5 +92,6 @@ antes de atualizar o banco; a nova tela não migra o banco ativo silenciosamente
 - `just api-test-backup-windows` inclui o fluxo completo; build/instalador/smoke
   Windows permanecem gates obrigatórios de integração.
 - O aceite com instalação Windows limpa e HD físico de teste pertence a #27.
-  Custódia da senha, recuperação de conta, retenção e proteção do equipamento
-  permanecem decisões para #26/#27; não usar a única cópia do acervo do cliente.
+  Custódia da senha (parcialmente respondida em `docs/CLIENT_DECISIONS.md`),
+  recuperação de conta e proteção do equipamento seguem para #26/#27; não usar
+  a única cópia do acervo do cliente.

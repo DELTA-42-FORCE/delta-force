@@ -28,7 +28,9 @@ from crm_api.infrastructure.backups.activation import (
 )
 from crm_api.infrastructure.backups.container import encrypt_payload
 from crm_api.infrastructure.backups.snapshot import build_backup_payload
+from crm_api.infrastructure.backups.publisher import PublishedBackup
 from crm_api.infrastructure.backups.restore import stage_backup_restore
+from crm_api.infrastructure.backups.retention import RetentionResult
 from crm_api.infrastructure.backups.windows_volume import VolumeIdentity
 from crm_api.infrastructure.database import get_engine, get_session_factory
 from crm_api.main import create_app
@@ -289,8 +291,21 @@ async def test_completed_backup_survives_reminder_write_failure(desktop, monkeyp
 
     monkeypatch.setattr(workflow_module, "WindowsVolumeInspector", Inspector)
     published = []
+
+    def publish(**kwargs):
+        published.append(True)
+        return PublishedBackup(
+            filename=f"backup-{'a' * 32}.dfcrmbak",
+            size_bytes=1,
+            sha256="0" * 64,
+            volume_id="usb-volume",
+        )
+
+    monkeypatch.setattr(workflow_module, "publish_backup", publish)
     monkeypatch.setattr(
-        workflow_module, "publish_backup", lambda **kwargs: published.append(True)
+        workflow_module,
+        "prune_older_backups",
+        lambda **kwargs: RetentionResult(removed=1, completed=True),
     )
 
     def failed(*args):
@@ -299,7 +314,56 @@ async def test_completed_backup_survives_reminder_write_failure(desktop, monkeyp
     monkeypatch.setattr(workflow_module, "_atomic_write_json", failed)
     result = workflow.create_backup(str(workflow.data_directory.parent), PASSPHRASE)
     assert published == [True]
-    assert result == {"completed": True, "reminder_updated": False}
+    assert result == {
+        "completed": True,
+        "older_backups_removed": 1,
+        "cleanup_completed": True,
+        "reminder_updated": False,
+    }
+
+
+async def test_completed_backup_survives_an_unexpected_cleanup_failure(
+    desktop, monkeypatch
+):
+    _, workflow, _ = desktop
+    monkeypatch.setattr(
+        workflow,
+        "estimate",
+        lambda _: {
+            "required_bytes": 1,
+            "available_bytes": 2,
+            "local_required_bytes": 1,
+            "local_available_bytes": 2,
+        },
+    )
+
+    class Inspector:
+        def identify_volume(self, path):
+            return type("Volume", (), {"volume_id": "synthetic"})()
+
+    monkeypatch.setattr(workflow_module, "WindowsVolumeInspector", Inspector)
+    monkeypatch.setattr(
+        workflow_module,
+        "publish_backup",
+        lambda **kwargs: PublishedBackup(
+            filename=f"backup-{'b' * 32}.dfcrmbak",
+            size_bytes=1,
+            sha256="0" * 64,
+            volume_id="usb-volume",
+        ),
+    )
+
+    def broken(**kwargs):
+        raise RuntimeError("synthetic cleanup bug")
+
+    monkeypatch.setattr(workflow_module, "prune_older_backups", broken)
+    result = workflow.create_backup(str(workflow.data_directory.parent), PASSPHRASE)
+    assert result == {
+        "completed": True,
+        "older_backups_removed": 0,
+        "cleanup_completed": False,
+        "reminder_updated": True,
+    }
 
 
 async def test_audit_migration_round_trip_and_refuses_loss(desktop):
@@ -354,7 +418,12 @@ async def test_real_creation_estimates_publishes_and_updates_sanitized_audit(
         "/backups", json={"destination": str(external), "passphrase": PASSPHRASE}
     )
     assert response.status_code == 200, response.text
-    assert response.json() == {"completed": True, "reminder_updated": True}
+    assert response.json() == {
+        "completed": True,
+        "older_backups_removed": 0,
+        "cleanup_completed": True,
+        "reminder_updated": True,
+    }
     backups = list(external.glob("*.dfcrmbak"))
     assert len(backups) == 1
     with stage_backup_restore(
@@ -370,6 +439,50 @@ async def test_real_creation_estimates_publishes_and_updates_sanitized_audit(
         assert database.execute(
             "SELECT context, result FROM audit_events WHERE action='backup.created'"
         ).fetchone() == ("{}", "success")
+
+
+async def test_real_creation_keeps_only_the_two_most_recent_copies(
+    desktop, monkeypatch
+):
+    client, workflow, _ = desktop
+    external = workflow.data_directory.parent / "simulated-external"
+    external.mkdir()
+    keepsake = external / "fotos-da-familia.jpg"
+    keepsake.write_bytes(b"not a backup")
+
+    class Inspector(FakeInspector):
+        def identify_volume(self, path):
+            return VolumeIdentity(
+                canonical_directory=path,
+                volume_id="system-volume",
+                filesystem="NTFS",
+                is_removable=False,
+                is_usb=False,
+            )
+
+    monkeypatch.setattr(
+        workflow_module, "WindowsVolumeInspector", lambda: Inspector(external)
+    )
+    removed = []
+    for _ in range(3):
+        response = await client.post(
+            "/backups", json={"destination": str(external), "passphrase": PASSPHRASE}
+        )
+        assert response.status_code == 200, response.text
+        assert response.json()["cleanup_completed"] is True
+        removed.append(response.json()["older_backups_removed"])
+
+    assert removed == [0, 0, 1]
+    backups = sorted(external.glob("backup-*.dfcrmbak"))
+    assert len(backups) == 2
+    assert keepsake.exists()
+    for backup in backups:
+        with stage_backup_restore(
+            source_path=backup,
+            passphrase=PASSPHRASE,
+            temporary_root=workflow.data_directory / "restore-staging",
+        ) as staged:
+            assert staged.database_path.is_file()
 
 
 async def test_interrupted_activation_blocks_other_requests_until_restart(

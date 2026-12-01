@@ -34,6 +34,12 @@ const RECORD_LABELS: Record<string, string> = {
   other_tables: 'Outros conjuntos de registros',
 }
 
+function describeRemoved(count: number): string {
+  return count === 1
+    ? 'A cópia mais antiga foi apagada'
+    : `${count} cópias mais antigas foram apagadas`
+}
+
 export function BackupPage({
   get,
   request,
@@ -130,6 +136,8 @@ export function BackupPage({
         const result = await request<{
           completed: boolean
           reminder_updated: boolean
+          older_backups_removed?: number
+          cleanup_completed?: boolean
         }>('/backups', {
           method: 'POST',
           body: {
@@ -137,19 +145,26 @@ export function BackupPage({
             passphrase: backupPassword,
           },
         })
+        // Ficam no HD as 2 cópias mais recentes (decisão do proprietário).
+        const cleanup =
+          result.cleanup_completed === false
+            ? ' Não foi possível apagar as cópias antigas deste HD; confira o espaço livre.'
+            : (result.older_backups_removed ?? 0) > 0
+              ? ` ${describeRemoved(result.older_backups_removed ?? 0)}; ficam as 2 cópias mais recentes neste HD.`
+              : ''
         setNotice(
-          'Cópia criada e verificada no HD externo. Guarde a senha em um local separado.',
+          `Cópia criada e verificada no HD externo.${cleanup} Guarde a senha em um local separado.`,
         )
         onBackupCreated()
         try {
           setStatus(await get<BackupStatus>('/backups/status'))
           if (!result.reminder_updated)
             setNotice(
-              'Cópia criada e verificada no HD externo. O lembrete não foi atualizado; confira-o depois.',
+              `Cópia criada e verificada no HD externo.${cleanup} O lembrete não foi atualizado; confira-o depois.`,
             )
         } catch {
           setNotice(
-            'Cópia criada e verificada no HD externo. Não foi possível atualizar o lembrete agora.',
+            `Cópia criada e verificada no HD externo.${cleanup} Não foi possível atualizar o lembrete agora.`,
           )
         }
       } finally {

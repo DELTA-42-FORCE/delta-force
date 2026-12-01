@@ -178,6 +178,56 @@ describe('BackupPage', () => {
     })
   })
 
+  it.each([
+    [
+      { older_backups_removed: 1, cleanup_completed: true },
+      'A cópia mais antiga foi apagada; ficam as 2 cópias mais recentes neste HD.',
+    ],
+    [
+      { older_backups_removed: 3, cleanup_completed: true },
+      '3 cópias mais antigas foram apagadas; ficam as 2 cópias mais recentes neste HD.',
+    ],
+    [
+      { older_backups_removed: 0, cleanup_completed: false },
+      'Não foi possível apagar as cópias antigas deste HD; confira o espaço livre.',
+    ],
+  ])(
+    'tells what happened to older copies on the drive (%o)',
+    async (cleanup, message) => {
+      const { request } = makeRequest(async (path) => {
+        if (path === '/backups/estimate') return ESTIMATE
+        if (path === '/backups')
+          return { completed: true, reminder_updated: true, ...cleanup }
+        return undefined
+      })
+      renderPage({
+        pickFolder: vi.fn().mockResolvedValue('E:\\Backup'),
+        request,
+      })
+      const user = userEvent.setup()
+
+      await user.click(
+        screen.getByRole('button', { name: 'Selecionar HD externo' }),
+      )
+      await user.type(
+        await screen.findByLabelText('Senha para proteger o backup'),
+        'senha-sintetica-longa',
+      )
+      await user.type(
+        screen.getByLabelText('Repita a senha do backup'),
+        'senha-sintetica-longa',
+      )
+      await user.click(
+        screen.getByRole('button', { name: 'Criar backup no HD' }),
+      )
+
+      expect(await screen.findByText(message, { exact: false })).toBeVisible()
+      expect(
+        screen.getByText(/Cópia criada e verificada no HD externo/),
+      ).toBeVisible()
+    },
+  )
+
   it('keeps the successful backup result when refreshing reminder status fails', async () => {
     const getSpy = vi
       .fn<(path: string) => Promise<unknown>>()

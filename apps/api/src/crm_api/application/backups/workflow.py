@@ -14,6 +14,10 @@ import time
 from uuid import UUID, uuid4
 
 from crm_api.application.backups.publish_backup import publish_backup
+from crm_api.infrastructure.backups.retention import (
+    RetentionResult,
+    prune_older_backups,
+)
 from crm_api.infrastructure.backups.activation import (
     RestoreActivationError,
     _has_reparse_component,
@@ -140,7 +144,7 @@ class DesktopBackupWorkflow:
             "local_available_bytes": shutil.disk_usage(self.data_directory).free,
         }
 
-    def create_backup(self, destination: str, passphrase: str) -> dict[str, bool]:
+    def create_backup(self, destination: str, passphrase: str) -> dict[str, bool | int]:
         current = self.status()
         estimate = self.estimate(destination)
         if (
@@ -151,7 +155,8 @@ class DesktopBackupWorkflow:
         active = resolve_active_generation(self.data_directory)
         inspector = WindowsVolumeInspector()
         created_at = datetime.now(UTC).isoformat().replace("+00:00", "Z")
-        publish_backup(
+        data_volume_id = inspector.identify_volume(self.data_directory).volume_id
+        published = publish_backup(
             database_path=active.database_path,
             documents_root=active.documents_root,
             temporary_root=self.data_directory / "backup-staging",
@@ -159,9 +164,27 @@ class DesktopBackupWorkflow:
             passphrase=passphrase,
             app_version="0.1.0",
             created_at=created_at,
-            data_volume_id=inspector.identify_volume(self.data_directory).volume_id,
+            data_volume_id=data_volume_id,
             inspector=inspector,
         )
+        # A cópia nova já foi verificada; só agora as anteriores podem sair.
+        # Nenhuma falha da limpeza, nem inesperada, pode transformar em erro
+        # um backup que já está gravado e conferido no HD.
+        try:
+            retention = prune_older_backups(
+                destination_directory=self._absolute_path(destination),
+                expected_data_volume_id=data_volume_id,
+                expected_volume_id=published.volume_id,
+                kept_filename=published.filename,
+                inspector=inspector,
+            )
+        except Exception:
+            retention = RetentionResult(removed=0, completed=False)
+        outcome: dict[str, bool | int] = {
+            "completed": True,
+            "older_backups_removed": retention.removed,
+            "cleanup_completed": retention.completed,
+        }
         try:
             _atomic_write_json(
                 self._preferences_path,
@@ -172,8 +195,8 @@ class DesktopBackupWorkflow:
             )
         except OSError:
             # A publicação já foi verificada. Falhar o lembrete não desfaz a cópia.
-            return {"completed": True, "reminder_updated": False}
-        return {"completed": True, "reminder_updated": True}
+            return {**outcome, "reminder_updated": False}
+        return {**outcome, "reminder_updated": True}
 
     def preview_restore(
         self, source: str, passphrase: str, owner_id: UUID
