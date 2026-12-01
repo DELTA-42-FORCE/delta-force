@@ -38,3 +38,12 @@ def test_readiness_check_hides_database_errors(
 
     assert response.status_code == 503
     assert response.json() == {"detail": "database unavailable"}
+
+
+def test_cross_origin_responses_expose_the_download_filename() -> None:
+    response = TestClient(main.app).get(
+        "/health", headers={"Origin": "http://localhost:5173"}
+    )
+
+    exposed = response.headers.get("access-control-expose-headers", "")
+    assert "content-disposition" in exposed.lower()

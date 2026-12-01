@@ -61,6 +61,9 @@ def create_app(desktop_runtime: DesktopRuntime | None = None) -> FastAPI:
             "X-Delta-Document-Category",
             "X-Delta-Document-Notes",
         ],
+        # Sem isto o navegador (e o app Windows, que roda em outra origem)
+        # esconde o nome de arquivo sugerido pela ficha e pelas cópias.
+        expose_headers=["Content-Disposition"],
     )
     app.include_router(desktop_router)
     app.include_router(auth_router)
